@@ -19,6 +19,7 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `inbox.js` | **To do**: every decision waiting, with one-tap answers |
 | `changes.js` | The **What changed** panel (Overview and meeting summary) |
 | `summary.js` | **Meeting summary**: one printable page |
+| `libprint.js` | **Library PDF**: the current filtered list, ready to print or save as PDF |
 | `library.js` | **Library**: search, filters, question detail |
 | `review.js` | **Review**: confirm themes, approve answers |
 | `themes.js` | **Themes**: rename, approve, add/remove/move questions, merge, delete |
@@ -161,6 +162,7 @@ Matching rules › **Model comparison** tests four open models on your labeled e
 - **Comfortable or Compact** (above the results): Compact shows one line per question, with its theme tag, category, verdict and approval. Each browser remembers the choice.
 - **Sort by** newest or oldest, number (high to low or low to high), category, theme, account or rep. Theme sort puts questions without a theme last.
 - **Search by meaning:** once smart matching has loaded, a search also lists questions with a similar meaning under **Related by meaning**, each with its score. Exact word matches always come first, and your other filters still apply. For example, "cost for extra users" finds "Is there a fee for the LMS subscription?" A result needs 30% or more, except the single best one, which can show from 22%.
+- **PDF** (Library header) opens the questions currently shown, with your search, filters and sort, as a clean page to print or save as a PDF. You can include or leave out answers, and group by theme or category. The active filters are listed at the top. **Excel** downloads the same list as a spreadsheet.
 - **Tick questions to act on several at once:**
   - **Shift+click** ticks a range.
   - **The box above the list** ticks everything matching your current search and filters.

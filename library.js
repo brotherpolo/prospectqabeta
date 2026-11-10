@@ -77,6 +77,25 @@ function filtered({ ignoreText = false } = {}) {
 
 const FILTER_KEYS = ['cat', 'account', 'rep', 'theme', 'verdict', 'call', 'ids', 'attention'];
 
+/** What the Library is showing right now, for the PDF export: matches, related-by-meaning, and the filters in words. */
+export function currentView() {
+  const list = filtered();
+  const meaning = meaningMatches(list);
+  const f = [];
+  if (ui.q.trim()) f.push(`Search: “${ui.q.trim()}”`);
+  if (ui.cat) f.push(`Category: ${ui.cat}`);
+  if (ui.account) f.push(`Account: ${ui.account}`);
+  if (ui.rep) f.push(`Rep: ${ui.rep}`);
+  if (ui.theme) f.push(`Theme: ${[...themeIndex().values()].find((t) => t.id === ui.theme)?.name || 'selected theme'}`);
+  if (ui.verdict) f.push(`Verdict: ${ui.verdict === '__none' ? 'not set' : verdictLabel(ui.verdict)}`);
+  if (ui.call) { const c = state.config.calls.find((x) => x.id === ui.call); f.push(`Call: ${c ? `${c.company} on ${fmtDate(c.date)}` : 'selected call'}`); }
+  if (ui.ids) f.push(`${ui.ids.length} selected questions`);
+  if (ui.attention) f.push('Needs attention');
+  if (ui.mine) f.push('Added by me');
+  const sortLabel = { newest: 'newest first', oldest: 'oldest first', idDesc: 'number, high to low', idAsc: 'number, low to high', topic: 'category', theme: 'theme', account: 'account', rep: 'rep' }[ui.sort];
+  return { list, meaning, filters: f, sort: sortLabel, total: state.items.length };
+}
+
 export function mount(el, params) {
   root = el;
   if (params.id) ui.sel = Number(params.id);
@@ -99,7 +118,8 @@ export function mount(el, params) {
         </div>
         <div class="page-actions">
           <button type="button" class="btn hide-mobile" data-act="import">${icon('upload', 'icon-sm')}Import</button>
-          <button type="button" class="btn" data-act="export">${icon('download', 'icon-sm')}Export view</button>
+          <a class="btn" href="#/print" title="Print or save the questions shown as a PDF">${icon('file', 'icon-sm')}PDF</a>
+          <button type="button" class="btn" data-act="export" title="Download the questions shown as an Excel file">${icon('download', 'icon-sm')}Excel</button>
           <button type="button" class="btn" data-act="new">${icon('plus', 'icon-sm')}Single question</button>
           <button type="button" class="btn btn-primary" data-act="log">${icon('plus', 'icon-sm')}Log a call</button>
         </div>
