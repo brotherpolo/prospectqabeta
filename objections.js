@@ -11,14 +11,19 @@ import { esc, icon, pluralize, uid, fmtDate, todayISO, loadXLSX, debounce, highl
 
 const ui = { q: '', type: '', account: '', rep: '', outcome: '', theme: '', sel: null, themeView: null, limit: 60 };
 let root = null;
+// On phones and narrow windows the detail panel is a sheet that slides up when a row is tapped.
+let sheetOpen = false;
+const narrow = () => matchMedia('(max-width: 860px)').matches;
 const RANK = { resolved: 0, partly: 1, deferred: 2, unresolved: 3 };
 
 export function mount(el, params = {}) {
   root = el;
   ui.themeView = params.theme || null;
   if (params.id) ui.sel = Number(params.id);
+  sheetOpen = !!params.id && narrow();
   el.onclick = onClick;
   el.onchange = onChange;
+  el.onkeydown = (e) => { if (e.key === 'Escape' && sheetOpen) { e.stopPropagation(); closeSheet(); } };
   el.oninput = debounce((e) => {
     if (e.target.id === 'obj-search') { ui.q = e.target.value; paint(); }
   }, 150);
@@ -141,9 +146,19 @@ function themeChoices(o) {
     <option value="__new">New objection theme…</option>`;
 }
 
+function closeSheet() { sheetOpen = false; renderDetail(); }
+
 function renderDetail() {
   const el = root.querySelector('[data-detail]');
   const o = ui.sel ? getObjection(ui.sel) : null;
+  root.querySelector('.sheet-backdrop')?.remove();
+  el.classList.toggle('open', sheetOpen && !!o);
+  if (sheetOpen && o) {
+    const b = document.createElement('div');
+    b.className = 'sheet-backdrop';
+    b.addEventListener('click', closeSheet);
+    root.appendChild(b);
+  }
   if (!o) { el.innerHTML = '<div class="empty"><strong>Select an objection</strong><span>Its response, outcome and best response appear here.</span></div>'; return; }
   const sug = o.outcome && !o.outcomeConfirmed ? { outcome: o.outcome, cue: o.outcomeCue } : (!o.outcome ? suggestOutcome(o.answer) : null);
   const t = o.themeId ? objectionThemes().find((x) => x.id === o.themeId) : null;
@@ -151,7 +166,8 @@ function renderDetail() {
   const rate = conf.length ? Math.round((conf.filter((x) => x.outcome === 'resolved').length / conf.length) * 100) : null;
   el.innerHTML = `
     <div class="detail-head"><span class="mono muted">#${o.id} · ${esc(o.topic || '')}</span>
-      <span class="toolbar"><button type="button" class="icon-btn" data-act="edit" aria-label="Edit">${icon('edit', 'icon-sm')}</button><button type="button" class="icon-btn" data-act="delete" aria-label="Delete">${icon('trash', 'icon-sm')}</button></span></div>
+      <span class="toolbar"><button type="button" class="icon-btn" data-act="edit" aria-label="Edit">${icon('edit', 'icon-sm')}</button><button type="button" class="icon-btn" data-act="delete" aria-label="Delete">${icon('trash', 'icon-sm')}</button>
+        <button type="button" class="icon-btn detail-close" data-act="close-sheet" aria-label="Close">${icon('x', 'icon-sm')}</button></span></div>
     <h2 class="detail-q">“${esc(o.question)}”</h2>
     <p class="muted small">${esc(accountOf(o))}${o.contact ? ` · ${esc(o.contact)}` : ''}${o.askedAt ? ` · ${esc(fmtDate(o.askedAt))}` : ''}</p>
     <div class="answer-box"><div class="section-head"><h3 class="section-title">How ${esc(o.answeredBy)} responded</h3></div><p>${esc(o.answer)}</p></div>
@@ -358,7 +374,7 @@ function openImport() {
 async function onClick(e) {
   const t = e.target;
   const row = t.closest('[data-id]');
-  if (row && !ui.themeView) { ui.sel = Number(row.dataset.id); root.querySelectorAll('.row').forEach((r) => r.setAttribute('aria-current', String(Number(r.dataset.row) === ui.sel))); renderDetail(); return; }
+  if (row && !ui.themeView) { ui.sel = Number(row.dataset.id); sheetOpen = narrow(); root.querySelectorAll('.row').forEach((r) => r.setAttribute('aria-current', String(Number(r.dataset.row) === ui.sel))); renderDetail(); return; }
   const ty = t.closest('[data-type]');
   if (ty) { ui.type = ty.dataset.type; paint(); return; }
   const oc = t.closest('[data-outcome]');
@@ -375,6 +391,7 @@ async function onClick(e) {
   const rm = t.closest('[data-remove]');
   if (rm) { if (await removeFromTheme(Number(rm.dataset.remove))) toast('Removed from this objection theme'); return; }
   const act = t.closest('[data-act]')?.dataset.act;
+  if (act === 'close-sheet') { closeSheet(); return; }
   if (act === 'add') openObjectionDialog();
   else if (act === 'import') openImport();
   else if (act === 'more') { ui.limit += 60; paint(); }
@@ -384,7 +401,7 @@ async function onClick(e) {
     const o = getObjection(ui.sel);
     if (!await confirmDialog({ title: 'Delete this objection?', message: `“${o.question.slice(0, 120)}”`, confirmLabel: 'Delete', danger: true })) return;
     const copies = await deleteQuestions([o.id]);
-    if (copies) { ui.sel = null; toast('Objection deleted', { action: { label: 'Undo', run: () => restoreQuestions(copies) } }); }
+    if (copies) { ui.sel = null; sheetOpen = false; toast('Objection deleted', { action: { label: 'Undo', run: () => restoreQuestions(copies) } }); }
   } else if (act === 'save-best') {
     const text = root.querySelector('#best-text').value.trim();
     if (!text) { toastError('Write or choose a best response first.'); return; }
