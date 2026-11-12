@@ -68,7 +68,9 @@ export function normalizeConfig(raw) {
 
 export const state = {
   user: null,
-  items: [],
+  items: [], // questions only: every question screen reads this
+  objections: [], // objections (records with kind "objection")
+  all: [], // every record, as stored; saves always start from this so nothing is dropped
   categories: [],
   config: normalizeConfig(null),
   loaded: false,
@@ -98,11 +100,21 @@ export const getHistory = (qid) => (backend.historyFor ? backend.historyFor(qid)
 export const canWriteNewLayout = () => backend.canWriteNewLayout();
 /** Move from the single document to the new layout. Uses the data as loaded right now. */
 export const moveToNewLayout = (onProgress) => backend.migrate(
-  { items: state.items, categories: state.categories, insightConfig: state.config }, onProgress);
+  { items: state.all, categories: state.categories, insightConfig: state.config }, onProgress);
 /** Rough size of the single document, against Firestore's 1 MB limit. */
-export const singleDocBytes = () => new Blob([JSON.stringify({ items: state.items, categories: state.categories, insightConfig: state.config })]).size;
+export const singleDocBytes = () => new Blob([JSON.stringify({ items: state.all, categories: state.categories, insightConfig: state.config })]).size;
 
 const semanticOn = () => state.config.semanticMatching !== false;
+
+let objIndex = null;
+/**
+ * Matching for objections: always "exactly the same objection" (strict), and no category bonus,
+ * since objection types are broad. Separate from questions so the two never mix.
+ */
+export function getObjIndex() {
+  objIndex ||= createIndex(state.objections, { ...state.config, strictThemes: true, categoryBonus: 0 }, semanticOn() ? vectors : null);
+  return objIndex;
+}
 
 export function getIndex() {
   index ||= createIndex(state.items.filter((i) => i.kind !== 'feedback'), state.config, semanticOn() ? vectors : null);
@@ -118,13 +130,13 @@ function refreshVectors() {
   vecTimer = setTimeout(async () => {
     const run = ++vecRun;
     try {
-      const v = await semantic.vectorsFor(state.items, state.config);
+      const v = await semantic.vectorsFor(state.all, state.config);
       if (run !== vecRun) return;
       const changed = !vectors || v.size !== vectors.size || [...v].some(([id, vec]) => vectors.get(id) !== vec);
-      if (changed) { vectors = v; index = null; emit(); }
+      if (changed) { vectors = v; index = null; objIndex = null; emit(); }
     } catch (err) {
       console.warn('Smart matching unavailable; using word matching.', err);
-      if (vectors) { vectors = null; index = null; emit(); }
+      if (vectors) { vectors = null; index = null; objIndex = null; emit(); }
     }
   }, 150);
 }
@@ -164,7 +176,9 @@ export async function matchText(text, filter) {
 }
 
 function apply(data) {
-  state.items = (data.items || []).filter((x) => x && typeof x.id === 'number');
+  state.all = (data.items || []).filter((x) => x && typeof x.id === 'number');
+  state.items = state.all.filter((x) => x.kind !== 'objection');
+  state.objections = state.all.filter((x) => x.kind === 'objection');
   const cats = new Set(data.categories || []);
   state.items.forEach((i) => i.topic && cats.add(i.topic));
   state.categories = [...cats].sort((a, b) => a.localeCompare(b));
@@ -176,6 +190,7 @@ function apply(data) {
   // Labels: "same", "theme", "area", "unrelated" (and the older "topic", read as same theme).
   state.config.matchCheck = state.config.matchCheck.map((p) => ({ ...p, label: p.label || (p.related ? 'topic' : 'unrelated') }));
   index = null;
+  objIndex = null;
   refreshVectors();
 }
 
@@ -189,7 +204,7 @@ export function receiveCloud(data) {
 
 export function setUser(user) {
   state.user = user;
-  if (!user) { state.items = []; state.categories = []; state.loaded = false; index = null; }
+  if (!user) { state.items = []; state.objections = []; state.all = []; state.categories = []; state.loaded = false; index = null; objIndex = null; }
   emit();
 }
 
@@ -209,9 +224,9 @@ export const userLabel = () => state.user?.email || state.user?.uid || 'anonymou
  * Firestore may re-run it inside a transaction if someone else saved at the same moment.
  */
 export async function mutate(fn) {
-  const before = { items: state.items, categories: state.categories, insightConfig: state.config };
+  const before = { items: state.all, categories: state.categories, insightConfig: state.config };
   const draft = {
-    items: structuredClone(state.items),
+    items: structuredClone(state.all),
     categories: [...state.categories],
     insightConfig: structuredClone(state.config),
   };
@@ -298,7 +313,7 @@ export function deleteQuestion(id) {
 /** Delete several questions at once. Returns copies for undo. */
 export function deleteQuestions(ids) {
   const set = new Set(ids);
-  const copies = state.items.filter((x) => set.has(x.id)).map((x) => structuredClone(x));
+  const copies = state.all.filter((x) => set.has(x.id)).map((x) => structuredClone(x));
   return mutate((d) => {
     d.items = d.items.filter((x) => !set.has(x.id));
     d.items.forEach((x) => {
@@ -317,7 +332,7 @@ export function restoreQuestions(items) {
 /** Snapshot of chosen fields on some questions, for undoing bulk edits. */
 export function fieldSnapshot(ids, fields) {
   const set = new Set(ids);
-  return state.items.filter((x) => set.has(x.id)).map((x) => ({ id: x.id, ...Object.fromEntries(fields.map((f) => [f, x[f] ?? null])) }));
+  return state.all.filter((x) => set.has(x.id)).map((x) => ({ id: x.id, ...Object.fromEntries(fields.map((f) => [f, x[f] ?? null])) }));
 }
 export function restoreFields(snap) {
   return mutate((d) => {
@@ -399,7 +414,7 @@ export function logCall(call, questions) {
 /** mode "all" removes the call's questions; "keep" keeps them, unlinked and undated. */
 export function deleteCall(callId, mode) {
   const call = state.config.calls.find((c) => c.id === callId);
-  const items = state.items.filter((i) => i.callId === callId).map((i) => structuredClone(i));
+  const items = state.all.filter((i) => i.callId === callId).map((i) => structuredClone(i));
   const p = mutate((d) => {
     const cfg = cfgOf(d);
     cfg.calls = cfg.calls.filter((c) => c.id !== callId);
@@ -463,7 +478,7 @@ export function saveThemes(themes) {
     for (const t of themes) {
       const ex = cfg.themes.find((x) => x.id === t.id);
       if (ex) ex.name = t.name;
-      else cfg.themes.push({ id: t.id, name: t.name, color: t.color || nextColor(cfg.themes), createdAt: now(), by });
+      else cfg.themes.push({ id: t.id, name: t.name, color: t.color || nextColor(cfg.themes), createdAt: now(), by, ...(t.kind ? { kind: t.kind } : {}) });
       d.items.forEach((x) => { if (t.ids.includes(x.id)) assignTheme(x, t.id); });
     }
   });
@@ -502,7 +517,7 @@ export function addToTheme(ids, themeId, create = null) {
   const by = userLabel();
   return mutate((d) => {
     const cfg = cfgOf(d);
-    if (create && !cfg.themes.some((t) => t.id === themeId)) cfg.themes.push({ id: themeId, name: create.name, color: create.color || nextColor(cfg.themes), createdAt: now(), by });
+    if (create && !cfg.themes.some((t) => t.id === themeId)) cfg.themes.push({ id: themeId, name: create.name, color: create.color || nextColor(cfg.themes), createdAt: now(), by, ...(create.kind ? { kind: create.kind } : {}) });
     const anchor = d.items.find((x) => x.themeId === themeId && !ids.includes(x.id));
     d.items.forEach((x) => { if (ids.includes(x.id)) assignTheme(x, themeId); });
     if (anchor) for (const id of ids) addCheckPairs(d, [anchor.id, id], 'theme');
@@ -560,7 +575,7 @@ export function deleteTheme(id) {
 export function themeSnapshot() {
   return {
     themes: structuredClone(state.config.themes),
-    members: state.items.map((x) => ({ id: x.id, themeId: x.themeId, standard: x.standard, variantOf: x.variantOf })),
+    members: state.all.map((x) => ({ id: x.id, themeId: x.themeId, standard: x.standard, variantOf: x.variantOf })),
   };
 }
 
@@ -753,7 +768,7 @@ export function undoImport(batch) {
 export function backupData() {
   return {
     app: 'prospect-qa-hub', version: 2, exportedAt: now(), exportedBy: userLabel(),
-    items: structuredClone(state.items), categories: [...state.categories], insightConfig: structuredClone(state.config),
+    items: structuredClone(state.all), categories: [...state.categories], insightConfig: structuredClone(state.config),
   };
 }
 
@@ -977,5 +992,95 @@ export function undoResetMatching(snapshot) {
   return mutate((d) => {
     const c = cfgOf(d);
     for (const [k, v] of Object.entries(snapshot)) { if (v == null) delete c[k]; else c[k] = structuredClone(v); }
+  });
+}
+
+// ---------- Objections ----------
+export const DEFAULT_OBJECTION_TYPES = ['Price', 'Timing', 'Competitor', 'Missing feature', 'Change & adoption', 'Security & IT', 'Contract'];
+export const objectionTypes = () => {
+  const set = new Set(state.config.objectionTypes || DEFAULT_OBJECTION_TYPES);
+  state.objections.forEach((o) => o.topic && set.add(o.topic));
+  return [...set];
+};
+export const getObjection = (id) => state.objections.find((x) => x.id === id);
+
+/**
+ * Add or edit an objection. Fields: question (what the prospect said), answer (the response),
+ * topic (objection type), company, contact, askedAt, answeredBy, callId, outcome, outcomeConfirmed, outcomeCue.
+ * Outcomes are suggestions until confirmed by a person.
+ */
+export function saveObjection(fields, id = null) {
+  const by = userLabel();
+  const clean = {
+    kind: 'objection',
+    question: (fields.question || '').trim(),
+    answer: (fields.answer || '').trim() || 'No response recorded',
+    answeredBy: (fields.answeredBy || '').trim() || 'Unassigned',
+    topic: fields.topic || 'Price',
+    company: (fields.company || '').trim(),
+    contact: (fields.contact || '').trim(),
+  };
+  clean.askedBy = composeAsker(clean.contact, clean.company);
+  for (const f of ['askedAt', 'callId', 'outcome', 'outcomeCue', 'themeId']) if (f in fields) clean[f] = fields[f] || null;
+  if ('outcomeConfirmed' in fields) clean.outcomeConfirmed = !!fields.outcomeConfirmed;
+  let newId = id;
+  const p = mutate((d) => {
+    const cfg = cfgOf(d);
+    if (!Array.isArray(cfg.objectionTypes)) cfg.objectionTypes = [...DEFAULT_OBJECTION_TYPES];
+    if (!cfg.objectionTypes.includes(clean.topic)) cfg.objectionTypes.push(clean.topic);
+    if (id != null) {
+      const rec = d.items.find((x) => x.id === id);
+      if (rec) {
+        Object.assign(rec, clean, { updatedAt: now(), updatedBy: by });
+        for (const [k, v] of Object.entries(rec)) if (v === null || v === '') delete rec[k];
+      }
+    } else {
+      newId = nextId(d.items);
+      const rec = { id: newId, ...clean, createdBy: by, createdAt: now() };
+      for (const [k, v] of Object.entries(rec)) if (v === null || v === '') delete rec[k];
+      d.items.push(rec);
+    }
+  });
+  return p.then((ok) => ok && newId);
+}
+
+/** Add many objections at once (import). Returns how many were added. */
+export function importObjections(rows, batch) {
+  const by = userLabel();
+  let added = 0;
+  return mutate((d) => {
+    const cfg = cfgOf(d);
+    if (!Array.isArray(cfg.objectionTypes)) cfg.objectionTypes = [...DEFAULT_OBJECTION_TYPES];
+    let id = nextId(d.items);
+    for (const r of rows) {
+      const rec = { id: id++, kind: 'objection', ...r, askedBy: composeAsker(r.contact || '', r.company || ''), importBatch: batch, createdBy: by, createdAt: now() };
+      for (const [k, v] of Object.entries(rec)) if (v === null || v === '' || v === undefined) delete rec[k];
+      if (rec.topic && !cfg.objectionTypes.includes(rec.topic)) cfg.objectionTypes.push(rec.topic);
+      d.items.push(rec);
+      added++;
+    }
+  }).then((ok) => ok && added);
+}
+
+/** Confirm (or change and confirm) an objection's outcome. */
+export function confirmOutcome(id, outcome) {
+  const by = userLabel();
+  return mutate((d) => {
+    const rec = d.items.find((x) => x.id === id);
+    if (!rec) return;
+    rec.outcome = outcome;
+    rec.outcomeConfirmed = true;
+    rec.updatedAt = now(); rec.updatedBy = by;
+  });
+}
+
+/** The best response for an objection theme: edited text, where it came from, owner and review date. */
+export function setBestResponse(themeId, best) {
+  const by = userLabel();
+  return mutate((d) => {
+    const t = cfgOf(d).themes.find((x) => x.id === themeId);
+    if (!t) return;
+    if (best == null) { delete t.best; return; }
+    t.best = { text: best.text.trim(), fromId: best.fromId ?? null, owner: best.owner || '', reviewBy: best.reviewBy || '', notes: best.notes || '', at: now(), by };
   });
 }

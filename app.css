@@ -1162,3 +1162,27 @@ a.heat-cell:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* The deck's answers share the width equally, however many there are (2 for strict themes, 3 otherwise). */
 .calib-actions, .calib-actions[role] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 @media (max-width: 760px) { .calib-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+
+/* Objections */
+.ob-badge { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.ob-suggested { background: transparent; border: 1px dashed currentColor; }
+.ob-none { background: var(--tint); color: var(--muted); font-weight: 500; }
+.pill-on { border-color: var(--accent); background: var(--accent-row); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.best-box { border: 1px solid var(--ok-line, #CFE6D5); background: var(--ok-soft); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.best-box p { margin: 0; font-size: 14px; line-height: 1.5; }
+.resp-card { display: flex; flex-direction: column; gap: 8px; }
+.resp-card p { margin: 0; line-height: 1.55; }
+.resp-best { border: 2px solid var(--ok); }
+.resp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.best-editor { position: sticky; top: 16px; align-self: flex-start; }
+.ob-bar-row { grid-template-columns: minmax(0, 1fr) minmax(60px, 38%) 44px; align-items: center; }
+.ob-bar-row .bar-track { height: 8px; }
+.kit-item h3 { display: flex; align-items: center; gap: 8px; }
+.kit-best { font-size: 14px; color: var(--ink); padding-left: 0 !important; }
+.kit-item .pr-meta { padding-left: 0 !important; }
+@media print { .kit-best { font-size: 11px; } }
+@media (max-width: 1100px) { .best-editor { position: static; } }
+.obj-theme-split { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.obj-theme-split > section { flex: 999 1 520px; min-width: 0; }
+.obj-theme-split > aside { flex: 1 1 360px; max-width: 460px; }
+@media (max-width: 900px) { .obj-theme-split > aside { max-width: none; } }

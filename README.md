@@ -19,6 +19,8 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `inbox.js` | **To do**: every decision waiting, with one-tap answers |
 | `changes.js` | The **What changed** panel (Overview and meeting summary) |
 | `summary.js` | **Meeting summary**: one printable page |
+| `objections.js` | **Objections**: list, outcomes, objection themes and best responses |
+| `objkit.js` | **Best-responses kit**: print or save as PDF |
 | `libprint.js` | **Library PDF**: the current filtered list, ready to print or save as PDF |
 | `library.js` | **Library**: search, filters, question detail |
 | `review.js` | **Review**: confirm themes, approve answers |
@@ -113,6 +115,22 @@ The app uses two thresholds:
 - **Recommendations:** after each deck, the app suggests a better threshold once there are enough examples. It needs 10 related and 10 unrelated for themes, and 5 "same question" and 10 others for duplicates. Recommendations lean strict, because a missed match is cheaper than a wrong one.
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
+
+## Objections
+
+**Objections** (sidebar, under Library) records what prospects pushed back on, how each was handled, and the best response to use next time.
+- **Each objection** has what the prospect said, the rep's response, a **type** (Price, Timing, Competitor, Missing feature, Change & adoption, Security & IT or Contract; you can add types), the account, contact, date and rep.
+- **Outcomes are suggested, then confirmed:** Resolved, Partly resolved, Not resolved or Deferred. The app suggests one from the response wording and shows the phrase it came from. It counts in reports only after a person confirms it, in the objection's panel or in To do.
+- **Objection themes** group exactly the same objection, however it's worded. To do suggests them (**Same objection?**), and each objection's panel offers the 3 best-fitting themes.
+- **Each objection theme** compares every response, best outcome first. **Use as best response** puts one into an editable best response, with an owner, a review date and notes on what worked.
+- **Best-responses kit** (button on Objections) is a page and PDF of every objection theme with its best response, most-raised first.
+- **On the Overview:** objections raised, resolution rate (confirmed outcomes only), best responses chosen, top objections, rate by type and by rep.
+- **Adding objections:**
+  - **Add objection.**
+  - **Import,** using the objections template; outcomes import as suggestions.
+  - **After Log a call,** the "Add an objection" button fills in the call's details.
+- **From a transcript:** paste it into Claude chat for a ready-to-import file.
+- **Kept apart from questions:** objections are stored with your questions but never appear in the Library, question themes, matching or question statistics. They're included in backups and Start fresh.
 
 ## What a theme means
 

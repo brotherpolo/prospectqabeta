@@ -26,8 +26,10 @@ const VIEWS = {
   calibrate: () => import('./calibrate.js'),
   summary: () => import('./summary.js'),
   print: () => import('./libprint.js'),
+  objections: () => import('./objections.js'),
+  'objection-kit': () => import('./objkit.js'),
 };
-const TITLES = { overview: 'Overview', inbox: 'To do', library: 'Library', review: 'Review', themes: 'Themes', reps: 'Reps', insights: 'Insights', calls: 'Calls', complete: 'Complete records', rules: 'Matching rules', calibrate: 'Calibrate matching', summary: 'Meeting summary', print: 'Library PDF' };
+const TITLES = { overview: 'Overview', inbox: 'To do', library: 'Library', review: 'Review', themes: 'Themes', reps: 'Reps', insights: 'Insights', calls: 'Calls', complete: 'Complete records', rules: 'Matching rules', calibrate: 'Calibrate matching', summary: 'Meeting summary', print: 'Library PDF', objections: 'Objections', 'objection-kit': 'Best-responses kit' };
 
 const $ = (s) => document.querySelector(s);
 const viewEl = $('#view');
@@ -77,6 +79,7 @@ function paintShell() {
   const incomplete = state.loaded ? state.items.filter((i) => i.kind !== 'feedback' && (!i.askedAt || !(i.company || /\(.+\)/.test(i.askedBy)))).length : 0;
   document.querySelectorAll('[data-count="complete"]').forEach((el) => { el.textContent = incomplete; el.hidden = !incomplete; });
   const todo = state.loaded ? computeInbox().count : 0;
+  document.querySelectorAll('[data-count="objections"]').forEach((el) => { el.textContent = state.loaded && state.objections.length ? state.objections.length : ''; });
   document.querySelectorAll('[data-count="inbox"]').forEach((el) => { el.textContent = todo > 99 ? '99+' : todo; el.hidden = !todo; });
   document.querySelectorAll('[data-count="inbox-tab"]').forEach((el) => { el.textContent = todo ? ` · ${todo > 99 ? '99+' : todo}` : ''; });
   const sem = semanticStatus();
@@ -282,7 +285,7 @@ function openPalette() {
     { label: 'Log a call', icon: 'plus', run: actions.log },
     { label: 'New single question', icon: 'plus', run: actions.new },
     { label: 'Import questions', icon: 'upload', run: actions.import },
-    ...Object.entries(TITLES).map(([k, t]) => ({ label: `Go to ${t}`, icon: { overview: 'chart', inbox: 'check', library: 'library', review: 'review', themes: 'tag', reps: 'user', insights: 'chart', calls: 'calendar', complete: 'flag', rules: 'sliders', calibrate: 'sliders', summary: 'chart', print: 'file' }[k], run: () => { location.hash = `#/${k}`; } })),
+    ...Object.entries(TITLES).map(([k, t]) => ({ label: `Go to ${t}`, icon: { overview: 'chart', inbox: 'check', library: 'library', review: 'review', themes: 'tag', reps: 'user', insights: 'chart', calls: 'calendar', complete: 'flag', rules: 'sliders', calibrate: 'sliders', summary: 'chart', print: 'file', objections: 'flag', 'objection-kit': 'file' }[k], run: () => { location.hash = `#/${k}`; } })),
     { label: 'Manage categories', icon: 'tag', run: actions.categories },
     { label: 'Keyboard shortcuts', icon: 'more', run: openShortcuts },
   ];

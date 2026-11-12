@@ -8,7 +8,7 @@ const SHELL = [
   './app.js', './config.js', './sync.js', './store.js', './model.js', './utils.js', './ui.js',
   './similarity.js', './semantic.js', './semantic-worker.js', './dialogs.js', './import.js', './logcall.js',
   './library.js', './overview.js', './changes.js', './inbox.js', './review.js', './themes.js', './reps.js',
-  './insights.js', './calls.js', './complete.js', './rules.js', './calibrate.js', './summary.js', './seed.js', './notes.js', './libprint.js',
+  './insights.js', './calls.js', './complete.js', './rules.js', './calibrate.js', './summary.js', './seed.js', './notes.js', './libprint.js', './objections.js', './objkit.js',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
 ];
 

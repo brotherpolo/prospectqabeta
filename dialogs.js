@@ -17,7 +17,7 @@ export function openQuestionDialog(id = null, { onSaved, defaults = {} } = {}) {
   const contacts = [...new Set(state.items.map(contactOf).filter(Boolean))].sort();
   const reps = [...new Set(state.items.flatMap((i) => repNames(i.answeredBy)))].sort();
   const cats = state.categories.includes(v.topic) ? state.categories : [...state.categories, v.topic];
-  const themes = [...state.config.themes].sort((a, b) => a.name.localeCompare(b.name));
+  const themes = [...state.config.themes.filter((t) => t.kind !== 'objection')].sort((a, b) => a.name.localeCompare(b.name));
   const fu = v.followUp || null;
 
   openDialog({
@@ -264,6 +264,7 @@ export function openMoreDialog(actions) {
     title: 'More',
     body: `<nav class="nav" aria-label="More">
       <button class="nav-link" type="button" data-act="log">${icon('plus')}Log a call</button>
+      <a class="nav-link" href="#/objections" data-close>${icon('flag')}Objections</a>
       <a class="nav-link" href="#/review" data-close>${icon('review')}Review</a>
       <a class="nav-link" href="#/themes" data-close>${icon('tag')}Themes</a>
       <a class="nav-link" href="#/reps" data-close>${icon('user')}Reps</a>

@@ -58,7 +58,7 @@ export function openLogCall(callId = null, { onSaved } = {}) {
 
   const $ = (s) => d.querySelector(s);
   const rowsEl = $('#q-rows');
-  const themeOptions = () => [...state.config.themes].sort((a, b) => a.name.localeCompare(b.name));
+  const themeOptions = () => [...state.config.themes.filter((t) => t.kind !== 'objection')].sort((a, b) => a.name.localeCompare(b.name));
 
   function sfHint() {
     const v = $('#c-company').value.trim();
@@ -254,7 +254,11 @@ export function openLogCall(callId = null, { onSaved } = {}) {
     d.close();
     const ok = await logCall(details, questions);
     if (ok) {
-      toast(existing ? 'Call updated' : `Call saved with ${questions.length} question${questions.length === 1 ? '' : 's'}`);
+      // Objections from the same call: one tap opens the objection form with the call's details filled in.
+      toast(existing ? 'Call updated' : `Call saved with ${questions.length} question${questions.length === 1 ? '' : 's'}`, {
+        duration: 9000,
+        action: { label: 'Add an objection', run: () => import('./objections.js').then((m) => m.openObjectionDialog(null, { company: details.company, contact: details.contact, askedAt: details.date, answeredBy: details.rep, callId: details.id })) },
+      });
       onSaved?.(details.id);
     }
   }

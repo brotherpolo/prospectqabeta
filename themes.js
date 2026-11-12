@@ -28,7 +28,7 @@ export function mount(el, params) {
   update();
 }
 
-const confirmed = () => [...state.config.themes]
+const confirmed = () => [...state.config.themes.filter((t) => t.kind !== 'objection')]
   .map((t) => ({ ...t, ids: state.items.filter((i) => i.themeId === t.id && isQuestion(i)).map((i) => i.id) }))
   .sort((a, b) => b.ids.length - a.ids.length || a.name.localeCompare(b.name));
 const current = () => confirmed().find((t) => t.id === ui.sel);

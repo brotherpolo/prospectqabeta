@@ -347,10 +347,10 @@ function renderDetail() {
           <option value="">No theme</option>
           ${(() => {
             // Best 3 fits first: on your data the right theme was always among them.
-            const ids = state.config.themes.map((t) => t.id).filter((id) => id !== it.themeId && state.items.some((x) => x.themeId === id && x.id !== it.id));
+            const ids = state.config.themes.filter((t) => t.kind !== 'objection').map((t) => t.id).filter((id) => id !== it.themeId && state.items.some((x) => x.themeId === id && x.id !== it.id));
             const top = getIndex().rankThemes(it.id, ids, 3).filter((r) => r.score > 0);
             const opt = (t) => `<option value="${esc(t.id)}" ${t.id === it.themeId ? 'selected' : ''}>${esc(t.name)}</option>`;
-            const all = [...state.config.themes].sort((a, b) => a.name.localeCompare(b.name));
+            const all = [...state.config.themes.filter((t) => t.kind !== 'objection')].sort((a, b) => a.name.localeCompare(b.name));
             return (top.length ? `<optgroup label="Suggested">${top.map((r) => `<option value="${esc(r.themeId)}">${esc(themeById(r.themeId)?.name || '')} (${r.score}%)</option>`).join('')}</optgroup><optgroup label="All themes">` : '')
               + all.map(opt).join('') + (top.length ? '</optgroup>' : '');
           })()}
@@ -476,7 +476,7 @@ function paintBulk() {
   const n = ui.checked.size;
   el.hidden = !n;
   if (!n) { el.innerHTML = ''; return; }
-  const themes = [...state.config.themes].sort((a, b) => a.name.localeCompare(b.name));
+  const themes = [...state.config.themes.filter((t) => t.kind !== 'objection')].sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = `
     <strong>${n} selected</strong>
     <label class="visually-hidden" for="bulk-theme">Move selected to theme</label>

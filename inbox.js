@@ -3,9 +3,10 @@
 import {
   state, getItem, setFollowUp, setVerdicts, addToTheme, saveThemes, dismissGroup, labelPair,
   dismissInbox, snoozeInbox, undoInbox, themeSnapshot, restoreThemes,
+  getObjection, confirmOutcome, saveObjection,
 } from './store.js';
 import {
-  computeInbox, INBOX_TYPES, VERDICTS, verdictLabel, accountOf, themeById, themeHex, themeTagHTML, labelConflicts,
+  computeInbox, INBOX_TYPES, VERDICTS, verdictLabel, accountOf, themeById, themeHex, themeTagHTML, labelConflicts, OUTCOMES, outcomeLabel,
 } from './model.js';
 import { toast } from './ui.js';
 import { esc, fmtDate, todayISO, addDaysISO, pluralize, uid } from './utils.js';
@@ -30,11 +31,16 @@ export function update() {
   // In "All", a long tail of verdicts would bury everything else: show a few, then one summary card.
   const VERDICT_PREVIEW = 5;
   let list = ui.filter === 'all' ? cards : cards.filter((c) => c.type === ui.filter);
-  let moreVerdicts = 0;
+  let moreVerdicts = 0, moreOutcomes = 0;
   if (ui.filter === 'all' && (counts.verdict || 0) > VERDICT_PREVIEW) {
     let seen = 0;
     list = list.filter((c) => c.type !== 'verdict' || ++seen <= VERDICT_PREVIEW);
     moreVerdicts = counts.verdict - VERDICT_PREVIEW;
+  }
+  if (ui.filter === 'all' && (counts.outcome || 0) > VERDICT_PREVIEW) {
+    let seen = 0;
+    list = list.filter((c) => c.type !== 'outcome' || ++seen <= VERDICT_PREVIEW);
+    moreOutcomes = counts.outcome - VERDICT_PREVIEW;
   }
   const gapText = [gaps.account && pluralize(gaps.account, 'question') + ' without an account', gaps.date && pluralize(gaps.date, 'question') + ' without a date'].filter(Boolean).join(' and ');
 
@@ -57,6 +63,7 @@ export function update() {
 
       <div class="inbox-list">
         ${list.slice(0, ui.limit).map(card).join('') || `<div class="card empty"><strong>All caught up</strong><span>New items appear here as calls are logged and questions are added.</span></div>`}
+        ${moreOutcomes && list.length <= ui.limit ? `<div class="card ib-card ib-more"><span>${pluralize(moreOutcomes, 'more objection outcome')} to confirm.</span><button type="button" class="btn" data-filter="outcome">Confirm outcomes</button></div>` : ''}
         ${moreVerdicts && list.length <= ui.limit ? `<div class="card ib-card ib-more"><span>${pluralize(moreVerdicts, 'more answer')} without a verdict.</span><button type="button" class="btn" data-filter="verdict">Set verdicts</button></div>` : ''}
         ${list.length > ui.limit ? `<div class="more"><button type="button" class="btn" data-act="more">Show ${Math.min(PAGE, list.length - ui.limit)} more</button></div>` : ''}
       </div>
@@ -131,6 +138,37 @@ function card(c) {
         <div class="ib-actions pills">${VERDICTS.map((v) => `<button type="button" class="pill ${v.id === c.suggested ? 'pill-suggested' : ''}" data-do="verdict" data-k="${k}" data-id="${c.item.id}" data-v="${v.id}">${v.label}</button>`).join('')}
           <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="14">Later</button></div>
       </article>`;
+    case 'outcome': {
+      const o = c.item;
+      return `<article class="card ib-card">
+        ${head(c, `<span class="muted">${esc(o.topic || '')} · ${esc(accountOf(o))} · ${esc(o.answeredBy)}</span>`)}
+        <div class="ib-q"><a class="ib-q-title" href="#/objections?id=${o.id}">“${esc(o.question)}”</a><p class="ib-a">${esc(o.answer)}</p></div>
+        <p class="ib-why">${c.suggested ? `How did it go? Suggested <strong>${esc(outcomeLabel(c.suggested))}</strong>${c.cue ? `, from “${esc(c.cue)}”` : ''}.` : 'How did it go? Nothing in the response suggests an outcome.'}</p>
+        <div class="ib-actions pills">${Object.entries(OUTCOMES).map(([id, v]) => `<button type="button" class="pill ${id === c.suggested ? 'pill-suggested' : ''}" data-do="outcome" data-k="${k}" data-id="${o.id}" data-v="${id}">${v.label}</button>`).join('')}
+          <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="14">Later</button></div>
+      </article>`;
+    }
+    case 'ogroup': {
+      const name = ui.names[c.key] ?? c.group.title.replace(/[?.!]$/, '').slice(0, 60);
+      return `<article class="card ib-card">
+        ${head(c, `<span class="muted">${pluralize(c.ids.length, 'objection')}</span>`)}
+        <p class="ib-why">Do these raise exactly the same objection? If so, name it to make an objection theme.</p>
+        <ul class="ib-list">${c.ids.map((id) => { const o = getObjection(id); return o ? `<li><a href="#/objections?id=${id}">“${esc(o.question)}”</a> <span class="muted">· ${esc(accountOf(o))} · ${esc(outcomeLabel(o.outcome))}</span></li>` : ''; }).join('')}</ul>
+        <div class="ib-actions"><label class="visually-hidden" for="og-${k}">Objection theme name</label>
+          <input class="input ib-name" id="og-${k}" data-name="${k}" value="${esc(name)}">
+          <button type="button" class="btn btn-primary" data-do="ogroup-ok" data-k="${k}">Same objection</button>
+          <button type="button" class="btn" data-do="ogroup-no" data-k="${k}">Not the same</button></div>
+      </article>`;
+    }
+    case 'nobest': {
+      const t = c.theme;
+      return `<article class="card ib-card">
+        ${head(c, `<span class="muted">${pluralize(t.items.length, 'response')}</span>`)}
+        <p class="ib-why"><span class="theme-tag" style="--tc:${themeHex(t)}"><i aria-hidden="true"></i>${esc(t.name)}</span> has no best response yet. Compare how it was handled and choose one for reps to use.</p>
+        <div class="ib-actions"><a class="btn btn-primary" href="#/objections?theme=${encodeURIComponent(t.id)}">Compare responses</a>
+          <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="14">Later</button></div>
+      </article>`;
+    }
     default: return '';
   }
 }
@@ -188,6 +226,22 @@ async function onClick(e) {
     }
     case 'group-no':
       if (c && await dismissGroup(c.group)) toast('Marked as not related. Find it under Review › Resolved.');
+      break;
+    case 'outcome': {
+      const id = Number(b.dataset.id);
+      const prev = getObjection(id);
+      const was = { outcome: prev?.outcome || null, outcomeConfirmed: !!prev?.outcomeConfirmed };
+      if (await confirmOutcome(id, b.dataset.v)) toast(`Outcome: ${outcomeLabel(b.dataset.v)}`, { action: { label: 'Undo', run: () => saveObjection({ ...prev, ...was }, id) } });
+      break;
+    }
+    case 'ogroup-ok': {
+      if (!c) return;
+      const name = (root.querySelector(`[data-name="${CSS.escape(key)}"]`)?.value || '').trim() || c.group.title;
+      if (await saveThemes([{ id: uid('theme'), name, ids: c.ids, kind: 'objection' }])) { delete ui.names[key]; toast(`Saved objection theme “${name}”`); }
+      break;
+    }
+    case 'ogroup-no':
+      if (c && await dismissGroup(c.group)) toast('Marked as different objections');
       break;
     case 'verdict': {
       const id = Number(b.dataset.id);

@@ -1,6 +1,6 @@
 // Derived views of the data used by Overview, Reps, Calls and Complete records.
 
-import { state, getIndex, companyOf, contactOf } from './store.js';
+import { state, getIndex, getObjIndex, companyOf, contactOf } from './store.js';
 import { repNames, wordCount, isNoAnswer, isThemeLabel, isSameLabel } from './utils.js';
 
 export const VERDICTS = [
@@ -65,7 +65,7 @@ export function effectiveThemes() {
   for (const i of state.items) {
     if (i.themeId && isQuestion(i)) (byTheme.get(i.themeId) || byTheme.set(i.themeId, []).get(i.themeId)).push(i.id);
   }
-  const confirmed = state.config.themes
+  const confirmed = state.config.themes.filter((t) => t.kind !== 'objection')
     .map((t) => ({ id: t.id, name: t.name, ids: byTheme.get(t.id) || [], confirmed: true }))
     .filter((t) => t.ids.length);
   const themed = new Set(confirmed.flatMap((t) => t.ids));
@@ -240,6 +240,9 @@ export const INBOX_TYPES = {
   fit: { label: 'Fits a theme', plural: 'Theme fits' },
   group: { label: 'New theme?', plural: 'New themes' },
   verdict: { label: 'Verdict', plural: 'Verdicts' },
+  outcome: { label: 'Confirm outcome', plural: 'Outcomes' },
+  ogroup: { label: 'Same objection?', plural: 'Same objection' },
+  nobest: { label: 'Choose a best response', plural: 'Best responses' },
 };
 
 let inboxMemo = { key: null, value: null };
@@ -306,6 +309,18 @@ export function computeInbox() {
   for (const i of qs) {
     if (i.verdict) continue;
     push({ type: 'verdict', key: `verdict:${i.id}`, prio: 7, item: i, suggested: suggestVerdict(i.answer, i.question) });
+  }
+
+  // Objections: outcomes to confirm, likely repeats, and themes with no best response
+  for (const o of state.objections) {
+    if (o.outcomeConfirmed) continue;
+    const sug = o.outcome ? { outcome: o.outcome, cue: o.outcomeCue } : suggestOutcome(o.answer);
+    push({ type: 'outcome', key: `outcome:${o.id}`, prio: 6.5, item: o, suggested: sug?.outcome || null, cue: sug?.cue || '' });
+  }
+  for (const g of objectionGroups()) push({ type: 'ogroup', key: `ogroup:${g.key}`, prio: 6, group: g, ids: g.ids });
+  for (const t of objectionThemes()) {
+    if (t.best || t.items.length < 2) continue;
+    push({ type: 'nobest', key: `nobest:${t.id}`, prio: 6.8, theme: t });
   }
 
   cards.sort((x, y) => x.prio - y.prio || (y.score || 0) - (x.score || 0));
@@ -496,4 +511,78 @@ export function labelConflicts() {
     const sameTheme = a.themeId === b.themeId;
     return sameTheme ? !isThemeLabel(p.label) : isThemeLabel(p.label);
   });
+}
+
+// ---------- Objections ----------
+export const OUTCOMES = {
+  resolved: { label: 'Resolved', bg: 'var(--ok-soft)', ink: 'var(--ok-ink)' },
+  partly: { label: 'Partly resolved', bg: 'var(--accent-soft)', ink: 'var(--accent-ink)' },
+  unresolved: { label: 'Not resolved', bg: 'var(--warn-soft)', ink: 'var(--warn-ink)' },
+  deferred: { label: 'Deferred', bg: 'var(--tint)', ink: 'var(--ink-2)' },
+};
+export const outcomeLabel = (o) => OUTCOMES[o]?.label || 'Not set';
+
+const CUES = {
+  unresolved: /\b(still (skeptical|sceptical|concerned|not convinced|unsure|hesitant)|not convinced|pushed back|push(ed)? back|didn['’]?t (accept|agree|buy)|did not (accept|agree)|no interest|walked away|concerns? remain(s|ed)?|wasn['’]?t (convinced|happy|satisfied)|not (happy|satisfied)|unresolved)\b/i,
+  resolved: /\b(agreed|happy with (that|this|it)|that works|works for (us|them)|makes sense|changes things|mov(e|ed|ing) forward|signed|satisfied|comfortable (with|now)|sounds good|resolved|no longer a concern|on board|accepted)\b/i,
+  deferred: /\b(i['’]?ll (check|send|confirm|follow up|get back|find out|look into)|will (check|send|confirm|follow up|get back|find out)|follow[- ]up|get back to|next week|let me check|send (over|the|a)|circle back|after (the|our) (call|meeting))\b/i,
+};
+/** Suggest an outcome from the response wording, with the phrase it came from. A person confirms it. */
+export function suggestOutcome(response) {
+  const t = String(response || '');
+  const hit = (k) => t.match(CUES[k])?.[0];
+  const un = hit('unresolved'), res = hit('resolved'), def = hit('deferred');
+  if (un) return { outcome: 'unresolved', cue: un };
+  if (res && def) return { outcome: 'partly', cue: `${res} … ${def}` };
+  if (res) return { outcome: 'resolved', cue: res };
+  if (def) return { outcome: 'deferred', cue: def };
+  return null;
+}
+
+/** Objection themes with their objections. */
+export function objectionThemes() {
+  const by = new Map();
+  for (const o of state.objections) if (o.themeId) (by.get(o.themeId) || by.set(o.themeId, []).get(o.themeId)).push(o);
+  return state.config.themes.filter((t) => t.kind === 'objection')
+    .map((t) => ({ ...t, items: by.get(t.id) || [] }));
+}
+
+/** Suggested groups of the same objection, not yet themed or dismissed. */
+export function objectionGroups() {
+  const idx = getObjIndex();
+  const dismissed = new Set(state.config.review.resolved.filter((r) => r.action === 'dismissed').map((r) => r.key));
+  const byId = new Map(state.objections.map((o) => [o.id, o]));
+  return idx.groups()
+    .map((g) => ({ ...g, ids: g.ids.filter((id) => !byId.get(id)?.themeId) }))
+    .filter((g) => g.ids.length >= 2 && !dismissed.has(g.key))
+    .map((g) => ({ ...g, title: byId.get(g.ids[0])?.question || '' }));
+}
+
+/** Objection statistics for a period. Outcomes count only once a person has confirmed them. */
+export function objectionStats(p = 'all') {
+  const cur = state.objections.filter((o) => inPeriod(o, p));
+  const prev = PERIODS[p]?.days ? state.objections.filter((o) => inPeriod(o, p, 1)) : [];
+  const rate = (list) => {
+    const conf = list.filter((o) => o.outcomeConfirmed && o.outcome);
+    return conf.length ? conf.filter((o) => o.outcome === 'resolved').length / conf.length : null;
+  };
+  const group = (keyOf) => {
+    const m = new Map();
+    for (const o of cur) { const k = keyOf(o); if (k) (m.get(k) || m.set(k, []).get(k)).push(o); }
+    return m;
+  };
+  const themes = objectionThemes().map((t) => {
+    const items = t.items.filter((o) => inPeriod(o, p));
+    return { t, items, accounts: new Set(items.map(accountOf)).size, rate: rate(items) };
+  }).filter((x) => x.items.length).sort((a, b) => b.accounts - a.accounts || b.items.length - a.items.length);
+  const byType = [...group((o) => o.topic)].map(([name, list]) => ({ name, n: list.length, rate: rate(list) })).sort((a, b) => b.n - a.n);
+  const byRep = [...group((o) => o.answeredBy)].map(([name, list]) => ({ name, n: list.length, rate: rate(list),
+    deferred: list.filter((o) => o.outcomeConfirmed && o.outcome === 'deferred').length })).sort((a, b) => b.n - a.n);
+  return {
+    raised: cur.length, accounts: new Set(cur.map(accountOf)).size, rate: rate(cur), prevRate: rate(prev),
+    toConfirm: cur.filter((o) => !o.outcomeConfirmed).length,
+    themes, byType, byRep,
+    withBest: objectionThemes().filter((t) => t.best && t.items.length).length,
+    themed: objectionThemes().filter((t) => t.items.length).length,
+  };
 }

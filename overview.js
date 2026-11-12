@@ -7,6 +7,7 @@ import {
 } from './model.js';
 import { openSalesforceImport } from './import.js';
 import { changesHTML, toggleWidget } from './changes.js';
+import { objectionStats, OUTCOMES } from './model.js';
 import { toast, toastError } from './ui.js';
 import { esc, icon, fmtDate, todayISO, loadXLSX, pluralize } from './utils.js';
 
@@ -133,6 +134,8 @@ export function update() {
             <div class="section-head"><h2 class="card-title">What changed</h2><span class="field-hint">compared with the previous ${PERIODS[p].short}</span></div>
             ${changesHTML(p)}
           </section>`}
+
+      ${objectionsSection(p)}
 
       <div class="split">
         <section class="card themes-card" aria-label="Top themes">
@@ -342,3 +345,34 @@ async function exportSummary(gapsOnly) {
   } catch (err) { toastError(err.message); }
 }
 
+
+/** Objections on the Overview: handling, top objections, by type and by rep. Confirmed outcomes only. */
+function objectionsSection(p) {
+  if (!state.objections.length) return '';
+  const o = objectionStats(p);
+  const pc = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
+  const delta = o.rate != null && o.prevRate != null ? Math.round((o.rate - o.prevRate) * 100) : null;
+  const bar = (x) => `<span class="bar-track"><span class="bar-fill" style="width:${Math.round((x || 0) * 100)}%;background:${x >= 0.6 ? 'var(--ok)' : x >= 0.4 ? 'var(--accent)' : 'var(--warn)'}"></span></span>`;
+  return `
+    <section class="wc-section" aria-label="Objections">
+      <div class="section-head"><h2 class="card-title">Objections</h2><a class="small" href="#/objections">Open Objections</a></div>
+      <div class="kpis">
+        <div class="kpi"><span class="kpi-label">Objections raised</span><span class="kpi-value">${o.raised}</span><span class="kpi-sub">from ${pluralize(o.accounts, 'account')}</span></div>
+        <div class="kpi"><span class="kpi-label">Resolution rate</span><span class="kpi-value">${pc(o.rate)}</span><span class="kpi-sub">${delta != null ? `${delta >= 0 ? '+' : ''}${delta} points vs previous period` : 'confirmed outcomes only'}</span></div>
+        <div class="kpi"><span class="kpi-label">Best responses</span><span class="kpi-value">${o.withBest}<span class="muted" style="font-size:16px"> / ${o.themed}</span></span><span class="kpi-sub">objection themes with one</span></div>
+        <div class="kpi"><span class="kpi-label">Outcomes to confirm</span><span class="kpi-value ${o.toConfirm ? 'warn-text' : ''}">${o.toConfirm}</span><span class="kpi-sub"><a href="#/inbox?type=outcome">Confirm in To do</a></span></div>
+      </div>
+      <div class="wc-grid">
+        <section class="card wc-card"><header class="wc-head"><h3>Top objections</h3></header><p class="wc-hint">By accounts raising them</p>
+          ${o.themes.length ? `<ul class="wc-rows">${o.themes.slice(0, 6).map((x) => `<li class="wc-row"><span class="theme-dot" style="--tc:${themeHexOf(x.t)}"></span>
+            <span class="wc-text"><span class="wc-title"><a href="#/objections?theme=${encodeURIComponent(x.t.id)}">${esc(x.t.name)}</a></span><span class="wc-meta">${pluralize(x.accounts, 'account')} · resolved ${pc(x.rate)}</span></span>
+            <span class="wc-value"><span class="ob-badge" style="${x.t.best ? 'background:var(--ok-soft);color:var(--ok-ink)' : 'background:var(--warn-soft);color:var(--warn-ink)'}">${x.t.best ? 'Best response' : 'No best response'}</span></span></li>`).join('')}</ul>`
+            : '<p class="wc-empty">No objection themes yet. Group repeated objections from To do.</p>'}</section>
+        <section class="card wc-card"><header class="wc-head"><h3>Resolution rate by type</h3></header>
+          ${o.byType.length ? `<ul class="wc-rows">${o.byType.map((x) => `<li class="wc-row ob-bar-row"><span class="wc-text"><span class="wc-title">${esc(x.name)}</span><span class="wc-meta">${pluralize(x.n, 'objection')}</span></span>${bar(x.rate)}<span class="wc-num">${pc(x.rate)}</span></li>`).join('')}</ul>` : '<p class="wc-empty">None this period.</p>'}</section>
+        <section class="card wc-card"><header class="wc-head"><h3>By rep</h3></header><p class="wc-hint">For coaching</p>
+          ${o.byRep.length ? `<ul class="wc-rows">${o.byRep.slice(0, 8).map((x) => `<li class="wc-row"><span class="wc-marker"></span><span class="wc-text"><span class="wc-title">${esc(x.name)}</span><span class="wc-meta">${x.n} handled${x.deferred ? ` · ${x.deferred} deferred` : ''}</span></span><span class="wc-num">${pc(x.rate)}</span></li>`).join('')}</ul>` : '<p class="wc-empty">None this period.</p>'}</section>
+      </div>
+    </section>`;
+}
+const themeHexOf = (t) => themeHex(t);
