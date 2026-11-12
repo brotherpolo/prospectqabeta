@@ -4,10 +4,10 @@ import {
   state, updateConfig, DEFAULT_CONFIG, getItem, currentVectors, semanticStatus, labelPair,
   MODELS, activeModelId, compareModels, adoptModel, onModelProgress,
 } from './store.js';
-import { LABELS, fitThreshold, accuracyAt, spotSummary } from './model.js';
+import { LABELS, LEGACY_LABELS, labelName, fitThreshold, accuracyAt, spotSummary, themeThresholdFit, labelConflicts, themeById, themeHex } from './model.js';
 import { createIndex } from './similarity.js';
 import { toast, toastError } from './ui.js';
-import { esc, icon, debounce, pluralize, relTime } from './utils.js';
+import { esc, icon, debounce, pluralize, relTime, isThemeLabel, isSameLabel } from './utils.js';
 
 let root = null;
 let draft = {};
@@ -54,6 +54,11 @@ export function mount(el) {
               <input type="range" id="r-shortWordThreshold" data-key="shortWordThreshold" min="5" max="40" step="1">
               <p class="field-hint">Answers shorter than this are flagged as brief.</p>
             </div>
+            <div class="range-field">
+              <div class="range-top"><label for="r-categoryBonus">Same-category bonus</label><output id="o-categoryBonus"></output></div>
+              <input type="range" id="r-categoryBonus" data-key="categoryBonus" min="0" max="15" step="1">
+              <p class="field-hint">Extra points when two questions share a category. 5 tested best on your data: higher values start grouping different questions just because they share a category.</p>
+            </div>
             <div class="field">
               <span class="field-label">Words to ignore when matching</span>
               <div class="toolbar" data-ignore></div>
@@ -63,6 +68,13 @@ export function mount(el) {
                 <button class="btn" type="submit">${icon('plus', 'icon-sm')}Add</button>
               </form>
             </div>
+          </section>
+
+          <section class="card" aria-label="Your themes as the answer key">
+            <div class="card-head"><h2 class="card-title">Your themes as the answer key</h2></div>
+            <p class="field-hint" style="margin-bottom:10px">Your confirmed themes say which questions belong together, so every pair of themed questions is a consistent example. That’s a larger, steadier guide for the same-theme threshold than labels alone.</p>
+            <div data-theme-fit></div>
+            <div data-conflicts style="margin-top:12px"></div>
           </section>
 
           <section class="card" aria-label="Model comparison">
@@ -149,7 +161,7 @@ export function mount(el) {
 }
 
 const cfg = () => ({ ...state.config, ...draft });
-const ALL_KEYS = ['semanticThreshold', 'sameThreshold', 'shortWordThreshold', ...WORD_SLIDERS.map((s) => s.key)];
+const ALL_KEYS = ['semanticThreshold', 'sameThreshold', 'shortWordThreshold', 'categoryBonus', ...WORD_SLIDERS.map((s) => s.key)];
 
 function paintSliders() {
   const c = cfg();
@@ -158,7 +170,7 @@ function paintSliders() {
     if (document.activeElement !== input) input.value = c[key];
     root.querySelector(`#o-${key}`).textContent =
       key === 'overlapRatio' ? `${c.overlapRatio}% / Jaccard ${c.jaccardRatio}%`
-        : key === 'minShared' ? `${c[key]}` : key === 'shortWordThreshold' ? `${c[key]} words` : `${c[key]}%`;
+        : key === 'minShared' ? `${c[key]}` : key === 'shortWordThreshold' ? `${c[key]} words` : key === 'categoryBonus' ? `${c[key] ?? 5} points` : `${c[key]}%`;
   }
 }
 
@@ -171,8 +183,8 @@ const paintCheck = debounce(() => {
   const scored = pairs.map((p) => ({ ...p, score: idx.compare(p.a, p.b).score }));
   const thT = idx.threshold, thS = idx.sameThreshold;
   const sc = (f) => scored.filter(f).map((p) => p.score);
-  const tPos = sc((p) => p.label !== 'unrelated'), tNeg = sc((p) => p.label === 'unrelated');
-  const sPos = sc((p) => p.label === 'same'), sNeg = sc((p) => p.label !== 'same');
+  const tPos = sc((p) => isThemeLabel(p.label)), tNeg = sc((p) => !isThemeLabel(p.label));
+  const sPos = sc((p) => isSameLabel(p.label)), sNeg = sc((p) => !isSameLabel(p.label));
   const meaning = idx.mode === 'meaning';
   const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const recT = tPos.length >= 10 && tNeg.length >= 10 ? fitThreshold(tPos, tNeg) : null;
@@ -187,15 +199,15 @@ const paintCheck = debounce(() => {
     <p>Matching by <strong>${meaning ? 'meaning' : 'shared words'}</strong> · ${pluralize(scored.length, 'example')} · ${pluralize(groups.length, 'suggested group')}</p>
     ${spot.n ? `<div class="check-line"><span><strong>Typical accuracy</strong> (spot check, ${pluralize(spot.n, 'pair')}${spot.n < 20 ? ', early estimate' : ''}): about ${pct(spot.accTopic)} of question pairs sorted as you would; ${pct(spot.acc)} counting “same question” separately.</span></div>`
       : `<div class="check-line"><span class="field-hint">No typical-accuracy figure yet: these examples are mostly borderline cases. <a href="#/calibrate?kind=spot">Do a spot check</a>.</span></div>`}
-    ${line('Same topic', thT, tPos, tNeg, recT, meaning ? 'semanticThreshold' : 'matchThreshold', `Tuning needs 10 related and 10 unrelated (${tPos.length}/${tNeg.length}).`)}
+    ${line('Same theme', thT, tPos, tNeg, recT, meaning ? 'semanticThreshold' : 'matchThreshold', `Tuning needs 10 same-theme and 10 other examples (${tPos.length}/${tNeg.length}).`)}
     ${line('Same question', thS, sPos, sNeg, recS, meaning ? 'sameThreshold' : 'sameWordThreshold', `Tuning needs 5 “same question” and 10 others (${sPos.length}/${sNeg.length}).`)}`
     : 'No examples yet. Calibrate to add some.';
   const verdict = (p) => {
-    const want = p.label;
-    const got = p.score >= thS ? 'same' : p.score >= thT ? 'topic' : 'unrelated';
+    const want = isSameLabel(p.label) ? 'same' : isThemeLabel(p.label) ? 'theme' : 'apart';
+    const got = p.score >= thS ? 'same' : p.score >= thT ? 'theme' : 'apart';
     if (got === want) return ['✓ Correct', 'ok-text'];
-    if (want === 'unrelated') return [got === 'same' ? 'Flagged as duplicate' : 'Wrongly grouped', 'warn-text'];
-    if (want === 'same') return [got === 'topic' ? 'Grouped, not flagged as duplicate' : 'Missed', 'warn-text'];
+    if (want === 'apart') return [got === 'same' ? 'Flagged as duplicate' : 'Wrongly grouped', 'warn-text'];
+    if (want === 'same') return [got === 'theme' ? 'Grouped, not flagged as duplicate' : 'Missed', 'warn-text'];
     return [got === 'same' ? 'Flagged as duplicate' : 'Missed', 'warn-text'];
   };
   root.querySelector('[data-check]').innerHTML = scored.length ? `
@@ -204,7 +216,7 @@ const paintCheck = debounce(() => {
       const [txt, cls] = verdict(p);
       return `<tr><td><a href="#/library/${p.a}">#${p.a}</a> ${esc(getItem(p.a).question.slice(0, 60))}<br><a href="#/library/${p.b}">#${p.b}</a> ${esc(getItem(p.b).question.slice(0, 60))}</td>
         <td><label class="visually-hidden" for="lbl-${p.a}-${p.b}">Label</label><select class="select select-inline" id="lbl-${p.a}-${p.b}" data-relabel="${p.a}-${p.b}">
-          ${Object.entries(LABELS).map(([k, v]) => `<option value="${k}" ${k === p.label ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
+          ${Object.entries({ ...LABELS, ...(LEGACY_LABELS[p.label] ? { [p.label]: LEGACY_LABELS[p.label] } : {}) }).map(([k, v]) => `<option value="${k}" ${k === p.label ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
         <td class="num mono">${p.score}%</td>
         <td class="${cls}">${txt}</td>
         <td><button type="button" class="icon-btn" data-del-pair="${p.a}-${p.b}" aria-label="Remove this example">${icon('trash', 'icon-sm')}</button></td></tr>`;
@@ -218,7 +230,7 @@ function paintModels() {
   if (!el) return;
   const ids = new Set(state.items.map((i) => i.id));
   const labels = (state.config.matchCheck || []).filter((p) => ids.has(p.a) && ids.has(p.b));
-  const rel = labels.filter((p) => (p.label || (p.related ? 'topic' : 'unrelated')) !== 'unrelated').length;
+  const rel = labels.filter((p) => isThemeLabel(p.label || (p.related ? 'topic' : 'unrelated'))).length;
   const unrel = labels.length - rel;
   const enough = rel >= 10 && unrel >= 10;
   const cmp = state.config.modelComparison;
@@ -273,8 +285,56 @@ function paintModels() {
     <p class="field-hint">Switching translates both thresholds to the new model’s scale so they stay equally selective. With 30+ examples on each side, they’re fitted to your labels instead. You can switch back at any time.</p>`;
 }
 
+const pc = (x) => `${Math.round(x * 100)}%`;
+
+function paintThemeFit() {
+  const el = root?.querySelector('[data-theme-fit]');
+  if (!el) return;
+  const f = themeThresholdFit();
+  if (!f) { el.innerHTML = '<p class="muted">Needs at least 5 confirmed themes with 2 or more questions each.</p>'; return; }
+  const key = currentVectors() ? 'semanticThreshold' : 'matchThreshold';
+  const better = f.best.t !== f.current.t && f.best.f1 - f.current.f1 >= 0.02;
+  el.innerHTML = `
+    <p style="font-size:13px">${pluralize(f.pairs, 'pair')} from ${pluralize(f.themes, 'theme')} (${f.samePairs} in the same theme).</p>
+    <div class="check-line"><span><strong>Now, at ${f.current.t}%</strong>: ${pc(f.current.precision)} of the pairs it groups are really in the same theme, and it finds ${pc(f.current.recall)} of same-theme pairs.</span></div>
+    ${better ? `<div class="check-line"><span><strong>Best balance, at ${f.best.t}%</strong>: ${pc(f.best.precision)} correct, finds ${pc(f.best.recall)}.</span>
+      <button type="button" class="btn btn-sm btn-primary" data-act="use-rec" data-key="${key}" data-rec="${f.best.t}">Use ${f.best.t}%</button></div>`
+      : '<div class="check-line"><span class="ok-text">✓ The current threshold is the best balance for your themes.</span></div>'}
+    <p class="field-hint">Grouping is never perfect: some questions in different themes are close in meaning. Theme suggestions show the 3 best fits so the right one is a tap away.</p>`;
+}
+
+function paintConflicts() {
+  const el = root?.querySelector('[data-conflicts]');
+  if (!el) return;
+  const list = labelConflicts();
+  const legacy = (state.config.matchCheck || []).filter((p) => p.label === 'topic').length;
+  if (!list.length) {
+    el.innerHTML = `<p class="ok-text" style="font-size:13px">✓ Your labels agree with your themes.${legacy ? ` ${pluralize(legacy, 'older “Same topic” label')} remain${legacy === 1 ? 's' : ''}; they count as same theme.` : ''}</p>`;
+    return;
+  }
+  const open = el.dataset.open === '1';
+  const tag = (i) => { const t = themeById(i.themeId); return t ? `<span class="theme-tag" style="--tc:${themeHex(t)}"><i aria-hidden="true"></i>${esc(t.name)}</span>` : ''; };
+  el.innerHTML = `
+    <div class="notice"><strong>${pluralize(list.length, 'label')} disagree${list.length === 1 ? 's' : ''} with your themes.</strong>
+      Either the label or the theme is off; fixing them makes the thresholds and comparisons more trustworthy.
+      <button type="button" class="link-btn" data-act="conflicts">${open ? 'Hide' : 'Review them'}</button></div>
+    ${open ? `<div class="conflict-list">${list.slice(0, 40).map((p) => {
+      const a = getItem(p.a), b = getItem(p.b);
+      const same = a.themeId === b.themeId;
+      return `<div class="conflict-row">
+        <p class="muted small">Labeled <strong>${esc(labelName(p.label))}</strong>, but they’re in ${same ? 'the same theme' : 'different themes'}.</p>
+        <div class="conflict-q"><a href="#/library/${a.id}">#${a.id}</a> ${esc(a.question)} ${tag(a)}</div>
+        <div class="conflict-q"><a href="#/library/${b.id}">#${b.id}</a> ${esc(b.question)} ${tag(b)}</div>
+        <div class="pills">${['theme', 'area', 'unrelated', 'same'].map((k) => `<button type="button" class="pill" data-fix="${p.a}-${p.b}" data-label="${k}">${LABELS[k].label}</button>`).join('')}
+          <a class="link-btn small" href="#/themes?id=${encodeURIComponent((same ? a : b).themeId)}">Or change the theme</a></div>
+      </div>`;
+    }).join('')}${list.length > 40 ? `<p class="field-hint">Showing 40 of ${list.length}; more appear as you go.</p>` : ''}</div>` : ''}`;
+}
+
 export function update() {
   if (!root) return;
+  paintThemeFit();
+  paintConflicts();
   const am = MODELS.find((m) => m.id === activeModelId());
   root.querySelectorAll('[data-model-name]').forEach((el) => { el.textContent = am.name; });
   root.querySelectorAll('[data-model-size]').forEach((el) => { el.textContent = am.size; });
@@ -331,6 +391,18 @@ async function onClick(e) {
       toast('Comparison finished');
     } catch (err) { toastError(`Comparison stopped: ${err.message}`); }
     finally { off(); run.active = false; run.model = null; paintModels(); }
+    return;
+  }
+  if (t.closest('[data-act="conflicts"]')) {
+    const el = root.querySelector('[data-conflicts]');
+    el.dataset.open = el.dataset.open === '1' ? '0' : '1';
+    paintConflicts();
+    return;
+  }
+  const fx = t.closest('[data-fix]');
+  if (fx) {
+    const [a, b] = fx.dataset.fix.split('-').map(Number);
+    if (await labelPair(a, b, fx.dataset.label, 'manual')) toast(`Saved as ${LABELS[fx.dataset.label].label.toLowerCase()}`);
     return;
   }
   const ad = t.closest('[data-adopt]');

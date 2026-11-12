@@ -5,7 +5,7 @@ import {
   dismissInbox, snoozeInbox, undoInbox, themeSnapshot, restoreThemes,
 } from './store.js';
 import {
-  computeInbox, INBOX_TYPES, VERDICTS, verdictLabel, accountOf, themeById, themeHex, themeTagHTML,
+  computeInbox, INBOX_TYPES, VERDICTS, verdictLabel, accountOf, themeById, themeHex, themeTagHTML, labelConflicts,
 } from './model.js';
 import { toast } from './ui.js';
 import { esc, fmtDate, todayISO, addDaysISO, pluralize, uid } from './utils.js';
@@ -52,6 +52,7 @@ export function update() {
         ${Object.entries(INBOX_TYPES).filter(([k]) => counts[k]).map(([k, v]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${ui.filter === k}">${v.plural}<span class="chip-count">${counts[k]}</span></button>`).join('')}
       </div>` : ''}
 
+      ${labelConflicts().length ? `<div class="notice">${pluralize(labelConflicts().length, 'matching label')} disagree with your themes. <a href="#/rules">Review them in Matching rules</a>: it makes matching more accurate.</div>` : ''}
       ${gapText ? `<div class="notice">${gapText}. These can’t be counted in trends yet. <a href="#/complete">Complete records</a></div>` : ''}
 
       <div class="inbox-list">
@@ -103,10 +104,11 @@ function card(c) {
       const t = themeById(c.themeId);
       return `<article class="card ib-card">
         ${head(c, `<span class="muted">${c.score}% fit</span>`)}
-        <p class="ib-why">Looks like it belongs in <span class="theme-tag" style="--tc:${themeHex(t)}"><i aria-hidden="true"></i>${esc(t.name)}</span></p>
+        <p class="ib-why">Looks like it belongs in <span class="theme-tag" style="--tc:${themeHex(t)}"><i aria-hidden="true"></i>${esc(t.name)}</span>${c.alts?.length ? ' <span class="muted">or one of the next best fits</span>' : ''}</p>
         ${q(c.item)}
-        <div class="ib-actions"><button type="button" class="btn btn-primary" data-do="fit-add" data-k="${k}" data-id="${c.item.id}" data-theme="${esc(c.themeId)}">Add to theme</button>
-          <button type="button" class="btn" data-do="dismiss" data-k="${k}">Not this theme</button></div>
+        <div class="ib-actions"><button type="button" class="btn btn-primary" data-do="fit-add" data-k="${k}" data-id="${c.item.id}" data-theme="${esc(c.themeId)}">Add to ${esc(t.name)}</button>
+          ${(c.alts || []).map((a) => { const at = themeById(a.themeId); return at ? `<button type="button" class="btn" data-do="fit-add" data-k="${k}" data-id="${c.item.id}" data-theme="${esc(a.themeId)}"><span class="theme-dot" style="--tc:${themeHex(at)}" aria-hidden="true"></span>${esc(at.name)}</button>` : ''; }).join('')}
+          <button type="button" class="btn" data-do="dismiss" data-k="${k}">None of these</button></div>
       </article>`;
     }
     case 'group': {
@@ -170,7 +172,7 @@ async function onClick(e) {
       break;
     }
     case 'dup-diff':
-      if (await labelPair(Number(b.dataset.a), Number(b.dataset.b), 'topic', 'inbox')) toast('Noted as different questions');
+      if (await labelPair(Number(b.dataset.a), Number(b.dataset.b), 'theme', 'inbox')) toast('Noted as different questions');
       break;
     case 'fit-add': {
       const snap = themeSnapshot();

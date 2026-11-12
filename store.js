@@ -12,7 +12,7 @@
 
 import { createIndex, dot } from './similarity.js';
 import * as semantic from './semantic.js';
-import { canonicalRep, splitAsker } from './utils.js';
+import { canonicalRep, splitAsker, isThemeLabel, isSameLabel } from './utils.js';
 
 export const DEFAULT_CONFIG = Object.freeze({
   overlapRatio: 70,
@@ -24,6 +24,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   semanticThreshold: 42,
   sameThreshold: 70,
   sameWordThreshold: 60,
+  categoryBonus: 5,
   ignoreWords: ['Novara Flex', 'Novara', 'Flex'],
   customRules: [
     { id: 1, text: 'Flag answers under word threshold for brevity review', enabled: true },
@@ -171,7 +172,7 @@ function apply(data) {
     const ids = new Set(state.items.map((i) => i.id));
     state.config.matchCheck = DEFAULT_CHECK.filter(([a, b]) => ids.has(a) && ids.has(b)).map(([a, b, related]) => ({ a, b, related }));
   }
-  // Labels: "same" (same question), "topic" (same topic, different question), "unrelated".
+  // Labels: "same", "theme", "area", "unrelated" (and the older "topic", read as same theme).
   state.config.matchCheck = state.config.matchCheck.map((p) => ({ ...p, label: p.label || (p.related ? 'topic' : 'unrelated') }));
   index = null;
   refreshVectors();
@@ -503,7 +504,7 @@ export function addToTheme(ids, themeId, create = null) {
     if (create && !cfg.themes.some((t) => t.id === themeId)) cfg.themes.push({ id: themeId, name: create.name, color: create.color || nextColor(cfg.themes), createdAt: now(), by });
     const anchor = d.items.find((x) => x.themeId === themeId && !ids.includes(x.id));
     d.items.forEach((x) => { if (ids.includes(x.id)) assignTheme(x, themeId); });
-    if (anchor) for (const id of ids) addCheckPairs(d, [anchor.id, id], true);
+    if (anchor) for (const id of ids) addCheckPairs(d, [anchor.id, id], 'theme');
   });
 }
 
@@ -515,7 +516,7 @@ export function removeFromTheme(itemIds) {
       if (!x || !x.themeId) continue;
       const anchor = d.items.find((i) => i.themeId === x.themeId && i.id !== id && !ids.includes(i.id));
       assignTheme(x, null);
-      if (anchor) addCheckPairs(d, [anchor.id, id], false);
+      if (anchor) addCheckPairs(d, [anchor.id, id], 'area'); // left this theme: a different theme, maybe the same area
     }
   });
 }
@@ -581,24 +582,26 @@ function resolveEntry(d, entry) {
   cfg.review.resolved.push({ ...entry, at: now(), by: userLabel() });
 }
 
-function addCheckPairs(d, ids, related) {
+function addCheckPairs(d, ids, label) {
+  if (label === true) label = 'theme';
+  if (label === false) label = 'unrelated';
   const cfg = cfgOf(d);
   if (!Array.isArray(cfg.matchCheck)) cfg.matchCheck = structuredClone(state.config.matchCheck || []);
   for (let i = 1; i < ids.length; i++) {
     const a = ids[0], b = ids[i];
     cfg.matchCheck = cfg.matchCheck.filter((p) => !((p.a === a && p.b === b) || (p.a === b && p.b === a)));
-    cfg.matchCheck.push({ a, b, related, label: related ? 'topic' : 'unrelated', from: 'review' });
+    cfg.matchCheck.push({ a, b, related: isThemeLabel(label), label, from: 'review' });
   }
 }
 
-/** Record a matching example: "same", "topic" or "unrelated". */
+/** Record a matching example: "same", "theme", "area" or "unrelated". */
 export function labelPair(a, b, label, from = 'calibration', extra = {}) {
   const by = userLabel();
   return mutate((d) => {
     const cfg = cfgOf(d);
     if (!Array.isArray(cfg.matchCheck)) cfg.matchCheck = structuredClone(state.config.matchCheck || []);
     cfg.matchCheck = cfg.matchCheck.filter((p) => !((p.a === a && p.b === b) || (p.a === b && p.b === a)));
-    cfg.matchCheck.push({ a, b, label, related: label !== 'unrelated', from, at: now(), by, ...extra });
+    cfg.matchCheck.push({ a, b, label, related: isThemeLabel(label), from, at: now(), by, ...extra });
   });
 }
 
@@ -633,7 +636,8 @@ export async function matchTheme(text) {
   if (idx.mode === 'meaning') {
     try {
       const v = await semantic.embedText(text, state.items, state.config);
-      return idx.bestTheme(v, ids);
+      const ranked = idx.rankThemes(v, ids, 3);
+      return ranked[0] ? { ...ranked[0], ranked } : null;
     } catch { /* fall back to words */ }
   }
   const m = idx.bestMatch(text);
@@ -643,7 +647,7 @@ export async function matchTheme(text) {
 export function dismissGroup(group) {
   return mutate((d) => {
     resolveEntry(d, { key: group.key, ids: group.ids, action: 'dismissed' });
-    addCheckPairs(d, group.ids, false);
+    addCheckPairs(d, group.ids, 'unrelated');
   });
 }
 
@@ -654,7 +658,7 @@ export function linkQuestions(ids, groupKey) {
       x.related = [...new Set([...(x.related || []), ...ids.filter((i) => i !== x.id)])];
     });
     if (groupKey) resolveEntry(d, { key: groupKey, ids, action: 'linked' });
-    addCheckPairs(d, ids, true);
+    addCheckPairs(d, ids, 'area');
   });
 }
 
@@ -682,7 +686,7 @@ export function saveStandard(ids, standardId, answer, groupKey, themeName, theme
       }
     });
     if (groupKey) resolveEntry(d, { key: groupKey, ids, action: 'standard', standardId });
-    addCheckPairs(d, ids, true);
+    addCheckPairs(d, ids, 'theme');
   });
 }
 
@@ -846,11 +850,11 @@ export async function compareModels(onStep) {
       const q = Array.from({ length: 101 }, (_, k) => all[Math.min(all.length - 1, Math.floor((k / 100) * (all.length - 1)))] ?? 0);
       const sc = labels.map((p) => ({ label: p.label || (p.related ? 'topic' : 'unrelated'), spot: p.from === 'spot', s: Math.round(dot(vec.get(p.a), vec.get(p.b)) * 100) }));
       const spot = sc.filter((x) => x.spot);
-      const spotPos = spot.filter((x) => x.label !== 'unrelated').map((x) => x.s), spotNeg = spot.filter((x) => x.label === 'unrelated').map((x) => x.s);
+      const spotPos = spot.filter((x) => isThemeLabel(x.label)).map((x) => x.s), spotNeg = spot.filter((x) => !isThemeLabel(x.label)).map((x) => x.s);
       const border = sc.filter((x) => !x.spot);
-      const bPos = border.filter((x) => x.label !== 'unrelated').map((x) => x.s), bNeg = border.filter((x) => x.label === 'unrelated').map((x) => x.s);
-      const tPos = sc.filter((x) => x.label !== 'unrelated').map((x) => x.s), tNeg = sc.filter((x) => x.label === 'unrelated').map((x) => x.s);
-      const sPos = sc.filter((x) => x.label === 'same').map((x) => x.s), sNeg = sc.filter((x) => x.label !== 'same').map((x) => x.s);
+      const bPos = border.filter((x) => isThemeLabel(x.label)).map((x) => x.s), bNeg = border.filter((x) => !isThemeLabel(x.label)).map((x) => x.s);
+      const tPos = sc.filter((x) => isThemeLabel(x.label)).map((x) => x.s), tNeg = sc.filter((x) => !isThemeLabel(x.label)).map((x) => x.s);
+      const sPos = sc.filter((x) => isSameLabel(x.label)).map((x) => x.s), sNeg = sc.filter((x) => !isSameLabel(x.label)).map((x) => x.s);
       results.push({
         model: m.id, ok: true, ms, q, nPos: tPos.length, nNeg: tNeg.length, nSame: sPos.length,
         topicRank: auc(tPos, tNeg), topicFit: fit(tPos, tNeg),

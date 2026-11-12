@@ -345,7 +345,15 @@ function renderDetail() {
         ${it.themeId && themeById(it.themeId) ? `<span class="theme-dot" style="--tc:${themeHex(themeById(it.themeId))}" aria-hidden="true"></span>` : ''}
         <select class="select select-inline" id="d-theme" data-theme-pick>
           <option value="">No theme</option>
-          ${[...state.config.themes].sort((a, b) => a.name.localeCompare(b.name)).map((t) => `<option value="${esc(t.id)}" ${t.id === it.themeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+          ${(() => {
+            // Best 3 fits first: on your data the right theme was always among them.
+            const ids = state.config.themes.map((t) => t.id).filter((id) => id !== it.themeId && state.items.some((x) => x.themeId === id && x.id !== it.id));
+            const top = getIndex().rankThemes(it.id, ids, 3).filter((r) => r.score > 0);
+            const opt = (t) => `<option value="${esc(t.id)}" ${t.id === it.themeId ? 'selected' : ''}>${esc(t.name)}</option>`;
+            const all = [...state.config.themes].sort((a, b) => a.name.localeCompare(b.name));
+            return (top.length ? `<optgroup label="Suggested">${top.map((r) => `<option value="${esc(r.themeId)}">${esc(themeById(r.themeId)?.name || '')} (${r.score}%)</option>`).join('')}</optgroup><optgroup label="All themes">` : '')
+              + all.map(opt).join('') + (top.length ? '</optgroup>' : '');
+          })()}
           <option value="__new">New theme…</option>
         </select>
         ${it.themeId ? `<a href="#/themes?id=${encodeURIComponent(it.themeId)}" class="small-link">Edit theme</a>` : theme ? `<span class="muted small-link">Suggested: ${esc(theme.name.slice(0, 40))}</span>` : ''}

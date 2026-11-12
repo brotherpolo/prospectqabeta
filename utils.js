@@ -131,3 +131,11 @@ export function downloadText(filename, text, type = 'application/json') {
 }
 
 export const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/**
+ * Matching labels. "same" = same question; "theme" = would belong in the same theme;
+ * "area" = same product area, different theme; "unrelated". "topic" is the older,
+ * vaguer "Same topic" label and still counts as same theme until it's reviewed.
+ */
+export const isThemeLabel = (l) => l === 'same' || l === 'theme' || l === 'topic';
+export const isSameLabel = (l) => l === 'same';

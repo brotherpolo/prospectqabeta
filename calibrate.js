@@ -1,10 +1,10 @@
 // Calibrate matching: label pairs the app is least sure about, then fit two thresholds
-// (same topic / same question) to your answers.
+// (same theme / same question) to your answers.
 
 import { state, getIndex, getItem, labelPair, unlabelPair, updateConfig, semanticStatus } from './store.js';
 import { LABELS, fitThreshold, accuracyAt, scoredLabels, accountOf, isQuestion, themeTagHTML, SPOT_BANDS, bandOf, spotSummary } from './model.js';
 import { toast } from './ui.js';
-import { esc, isTyping, pluralize } from './utils.js';
+import { esc, isTyping, pluralize, isThemeLabel, isSameLabel } from './utils.js';
 
 const DECK = 20;
 const ui = { deck: null, i: 0, done: [], mode: null, kind: 'border' };
@@ -83,7 +83,7 @@ export function mount(el, params = {}) {
     document.addEventListener('keydown', (e) => {
       if (!location.hash.startsWith('#/calibrate') || !root?.isConnected) return;
       if (document.getElementById('dialog').open || isTyping(document.activeElement) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const map = { 1: 'same', 2: 'topic', 3: 'unrelated' };
+      const map = { 1: 'theme', 2: 'area', 3: 'unrelated', 4: 'same' };
       if (map[e.key]) { e.preventDefault(); answer(map[e.key]); }
       else if (e.key.toLowerCase() === 's') { e.preventDefault(); skip(); }
       else if (e.key === 'Backspace') { e.preventDefault(); back(); }
@@ -116,7 +116,7 @@ const page = (inner) => `
         <h1 class="page-title">Calibrate matching</h1>
         <p class="page-sub">${ui.kind === 'spot'
           ? 'Random pairs from every score level. Your answers measure how accurate matching is on typical questions, not just the hard ones.'
-          : 'Pairs the app is least sure about. Your answers teach it where “same topic” ends and “same question” begins.'}</p>
+          : 'Pairs the app is least sure about. Your answers teach it where one theme ends and the next begins.'}</p>
       </div>
       <div class="page-actions">
         <div class="tabs" role="tablist" aria-label="Deck type">
@@ -150,11 +150,12 @@ function card(c) {
     <section class="card calib-card" aria-live="polite">
       <div class="calib-pair">${side(c.a)}<div class="calib-vs" aria-hidden="true">vs</div>${side(c.b)}</div>
       <div class="calib-actions" role="group" aria-label="How are these two related?">
-        ${Object.entries(LABELS).map(([k, v], n) => `
-          <button type="button" class="calib-btn calib-${k}" data-label="${k}">
-            <strong>${v.label} <span class="kbd">${n + 1}</span></strong><span>${v.hint}</span>
+        ${['theme', 'area', 'unrelated'].map((k, n) => `
+          <button type="button" class="calib-btn" data-label="${k}">
+            <strong>${LABELS[k].label} <span class="kbd">${n + 1}</span></strong><span>${LABELS[k].hint}</span>
           </button>`).join('')}
       </div>
+      <button type="button" class="link-btn calib-sameq" data-label="same">These ask exactly the same question <span class="kbd">4</span></button>
       <div class="calib-foot">
         <button type="button" class="link-btn" data-act="back" ${ui.done.length ? '' : 'disabled'}>← Back</button>
         <span class="muted">Scores are hidden so they don’t sway you.</span>
@@ -178,8 +179,8 @@ function summary() {
   const idx = getIndex();
   const L = scoredLabels();
   const sc = (f) => L.filter(f).map((p) => p.score);
-  const topicPos = sc((p) => p.label !== 'unrelated'), topicNeg = sc((p) => p.label === 'unrelated');
-  const samePos = sc((p) => p.label === 'same'), sameNeg = sc((p) => p.label !== 'same');
+  const topicPos = sc((p) => isThemeLabel(p.label)), topicNeg = sc((p) => !isThemeLabel(p.label));
+  const samePos = sc((p) => isSameLabel(p.label)), sameNeg = sc((p) => !isSameLabel(p.label));
   const meaning = idx.mode === 'meaning';
   const recT = topicPos.length >= 10 && topicNeg.length >= 10 ? fitThreshold(topicPos, topicNeg) : null;
   const recS = samePos.length >= 5 && sameNeg.length >= 10 ? fitThreshold(samePos, sameNeg) : null;
@@ -192,15 +193,15 @@ function summary() {
         ${rec.t !== cur ? `<button type="button" class="btn btn-sm btn-primary" data-apply="${keyName}" data-val="${rec.t}">Use ${rec.t}%</button>` : '<span class="ok-text">✓</span>'}`
         : `<span class="muted">Needs ${need} before it can be tuned.</span>`}
     </div>`;
-  const counts = { same: 0, topic: 0, unrelated: 0, skip: 0 };
+  const counts = { same: 0, theme: 0, area: 0, unrelated: 0, skip: 0 };
   ui.done.forEach((d) => counts[d.label]++);
   return `
     <section class="card stack-12">
       <h2 class="card-title">${ui.deck.length ? 'Deck done. Thank you.' : 'Nothing left to check right now.'}</h2>
-      ${ui.deck.length ? `<p>This round: ${counts.same} same question, ${counts.topic} same topic, ${counts.unrelated} unrelated${counts.skip ? `, ${counts.skip} skipped` : ''}. ${pluralize(L.length, 'example')} in total.</p>`
+      ${ui.deck.length ? `<p>This round: ${counts.theme} same theme, ${counts.area} same area, ${counts.unrelated} unrelated${counts.same ? `, ${counts.same} same question` : ''}${counts.skip ? `, ${counts.skip} skipped` : ''}. ${pluralize(L.length, 'example')} in total.</p>`
         : '<p class="muted">Every pair near the thresholds has been labeled. New questions will bring new pairs.</p>'}
-      ${row('Same topic (grouping into themes)', meaning ? state.config.semanticThreshold : state.config.matchThreshold, recT, topicPos, topicNeg,
-        `at least 10 related and 10 unrelated examples (now ${topicPos.length} and ${topicNeg.length})`, meaning ? 'semanticThreshold' : 'matchThreshold')}
+      ${row('Same theme (grouping into themes)', meaning ? state.config.semanticThreshold : state.config.matchThreshold, recT, topicPos, topicNeg,
+        `at least 10 same-theme and 10 other examples (now ${topicPos.length} and ${topicNeg.length})`, meaning ? 'semanticThreshold' : 'matchThreshold')}
       ${row('Same question (duplicates and conflicts)', meaning ? state.config.sameThreshold : state.config.sameWordThreshold, recS, samePos, sameNeg,
         `at least 5 “same question” and 10 other examples (now ${samePos.length} and ${sameNeg.length})`, meaning ? 'sameThreshold' : 'sameWordThreshold')}
       ${spotResult()}

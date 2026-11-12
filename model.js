@@ -1,7 +1,7 @@
 // Derived views of the data used by Overview, Reps, Calls and Complete records.
 
 import { state, getIndex, companyOf, contactOf } from './store.js';
-import { repNames, wordCount, isNoAnswer } from './utils.js';
+import { repNames, wordCount, isNoAnswer, isThemeLabel, isSameLabel } from './utils.js';
 
 export const VERDICTS = [
   { id: 'yes', label: 'Yes', color: '#2F8A45' },
@@ -195,10 +195,14 @@ const escAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 
 // ---------- Calibration ----------
 export const LABELS = {
-  same: { label: 'Same question', hint: 'Asking for the same thing. One answer would serve both.' },
-  topic: { label: 'Same topic', hint: 'Related area, but a different question.' },
+  theme: { label: 'Same theme', hint: 'Would belong in the same theme: one approved answer could cover most of both.' },
+  area: { label: 'Same area, different theme', hint: 'Same product area, but a different question that needs its own answer.' },
   unrelated: { label: 'Unrelated', hint: 'Different subjects.' },
+  same: { label: 'Same question', hint: 'Asking for exactly the same thing, worded differently.' },
 };
+/** Older label, kept readable until reviewed. */
+export const LEGACY_LABELS = { topic: { label: 'Same topic (old label)', hint: 'From before the labels were split. Counts as same theme.' } };
+export const labelName = (l) => (LABELS[l] || LEGACY_LABELS[l] || { label: l }).label;
 
 /**
  * Pick the threshold that sorts labeled examples best. Among equally good thresholds it leans
@@ -277,11 +281,15 @@ export function computeInbox() {
   if (themeIds.length) {
     for (const i of qs) {
       if (i.themeId) continue;
-      const best = idx.bestTheme(i.id, themeIds);
+      // The right theme was the first guess 85% of the time on your data and in the top 3 every time,
+      // so the card offers the next two as well.
+      const ranked = idx.rankThemes(i.id, themeIds, 3);
+      const best = ranked[0];
       if (best && best.score >= idx.themeThreshold) {
         const k = `fit:${i.id}:${best.themeId}`;
         if (!hidden(k)) fitted.add(i.id);
-        push({ type: 'fit', key: k, prio: 5, item: i, themeId: best.themeId, score: best.score });
+        const alts = ranked.slice(1).filter((r) => r.score >= idx.themeThreshold - Math.round(12 * idx.scale));
+        push({ type: 'fit', key: k, prio: 5, item: i, themeId: best.themeId, score: best.score, alts });
       }
     }
   }
@@ -429,17 +437,63 @@ export function spotSummary() {
   const idx = getIndex();
   const L = scoredLabels().filter((p) => p.from === 'spot');
   if (!L.length) return { n: 0 };
-  const verdict = (s) => (s >= idx.sameThreshold ? 'same' : s >= idx.threshold ? 'topic' : 'unrelated');
+  const verdict = (s) => (s >= idx.sameThreshold ? 'same' : s >= idx.threshold ? 'theme' : 'unrelated');
+  const want = (l) => (isSameLabel(l) ? 'same' : isThemeLabel(l) ? 'theme' : 'unrelated');
   const counts = bandCounts();
   const per = counts.map(() => ({ n: 0, ok: 0, okTopic: 0 }));
   for (const p of L) {
     const b = per[bandOf(p.score)];
     b.n++;
-    if (verdict(p.score) === p.label) b.ok++;
-    if ((p.score >= idx.threshold) === (p.label !== 'unrelated')) b.okTopic++;
+    if (verdict(p.score) === want(p.label)) b.ok++;
+    if ((p.score >= idx.threshold) === isThemeLabel(p.label)) b.okTopic++;
   }
   let w = 0, acc = 0, accTopic = 0;
   per.forEach((b, i) => { if (b.n) { w += counts[i]; acc += counts[i] * (b.ok / b.n); accTopic += counts[i] * (b.okTopic / b.n); } });
   const covered = counts.reduce((a, c, i) => a + (per[i].n ? c : 0), 0) / Math.max(1, counts.reduce((a, c) => a + c, 0));
   return { n: L.length, acc: w ? acc / w : null, accTopic: w ? accTopic / w : null, covered, per, counts };
+}
+
+// ---------- Your themes as the answer key ----------
+let fitMemo = { idx: null, value: null };
+/**
+ * How well the same-theme threshold matches your confirmed themes: every pair of themed
+ * questions is an example (same theme = should match). Returns precision and recall now,
+ * and the threshold that balances them best (highest F1). Needs 5+ themes with 2+ questions.
+ */
+export function themeThresholdFit() {
+  const idx = getIndex();
+  if (fitMemo.idx === idx) return fitMemo.value;
+  const themed = state.items.filter((i) => isQuestion(i) && i.themeId && themeById(i.themeId));
+  const sizes = {};
+  themed.forEach((i) => { sizes[i.themeId] = (sizes[i.themeId] || 0) + 1; });
+  const usable = Object.values(sizes).filter((n) => n >= 2).length;
+  let value = null;
+  if (usable >= 5) {
+    const pos = [], neg = [];
+    for (let x = 0; x < themed.length; x++) for (let y = x + 1; y < themed.length; y++) {
+      const sc = idx.compare(themed[x].id, themed[y].id).score;
+      (themed[x].themeId === themed[y].themeId ? pos : neg).push(sc);
+    }
+    const at = (t) => {
+      const tp = pos.filter((v) => v >= t).length, fp = neg.filter((v) => v >= t).length;
+      const precision = tp + fp ? tp / (tp + fp) : 0, recall = pos.length ? tp / pos.length : 0;
+      return { t, precision, recall, f1: precision + recall ? (2 * precision * recall) / (precision + recall) : 0 };
+    };
+    let best = at(20);
+    for (let t = 21; t <= 95; t++) { const r = at(t); if (r.f1 > best.f1) best = r; }
+    value = { current: at(idx.threshold), best, pairs: pos.length + neg.length, samePairs: pos.length, themes: usable };
+  }
+  fitMemo = { idx, value };
+  return value;
+}
+
+/** Labeled examples that disagree with your confirmed themes (both questions themed). */
+export function labelConflicts() {
+  const ids = new Map(state.items.map((i) => [i.id, i]));
+  return (state.config.matchCheck || []).filter((p) => {
+    const a = ids.get(p.a), b = ids.get(p.b);
+    if (!a?.themeId || !b?.themeId || !themeById(a.themeId) || !themeById(b.themeId)) return false;
+    const sameTheme = a.themeId === b.themeId;
+    return sameTheme ? !isThemeLabel(p.label) : isThemeLabel(p.label);
+  });
 }

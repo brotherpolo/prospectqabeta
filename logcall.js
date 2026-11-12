@@ -94,6 +94,10 @@ export function openLogCall(callId = null, { onSaved } = {}) {
       <label class="mini-field">Theme
         <select class="select select-inline" data-f="theme" aria-label="Theme for question ${n + 1}">${opts}</select>
         ${s && themeVal && !r.themeTouched ? `<span class="field-hint">${s.score}% match${s.newWith ? `: “${esc(s.newWith.question.slice(0, 60))}”` : ''}</span>` : ''}
+        ${s?.alts?.length ? `<span class="theme-alts">Or: ${[s, ...s.alts].filter((x) => `t:${x.themeId}` !== themeVal).slice(0, 2).map((x) => {
+          const t = state.config.themes.find((y) => y.id === x.themeId);
+          return t ? `<button type="button" class="chip chip-sm" data-pick-theme="t:${esc(t.id)}">${esc(t.name)}</button>` : '';
+        }).join('')}</span>` : ''}
       </label>
       <label class="mini-field">Category
         <select class="select select-inline" data-f="topic" aria-label="Category for question ${n + 1}">${cats.map((c) => `<option ${c === r.topic ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -135,7 +139,9 @@ export function openLogCall(callId = null, { onSaved } = {}) {
       const m = await matchText(text, (it) => it.kind !== 'feedback');
       if (fit && fit.score >= idx.themeThreshold) {
         // Fits an existing theme (judged against the whole theme, not one question).
-        r.suggestion = { score: fit.score, themeId: fit.themeId };
+        // The next two best fits are offered too: the right theme was always in the top 3 on your data.
+        const alts = (fit.ranked || []).slice(1).filter((x) => x.score >= idx.themeThreshold - Math.round(12 * idx.scale));
+        r.suggestion = { score: fit.score, themeId: fit.themeId, alts };
         if (!r.themeTouched) r.theme = `t:${fit.themeId}`;
         const peer = state.items.find((i) => i.themeId === fit.themeId);
         if (!r.topicTouched && peer) r.topic = peer.topic;
@@ -181,6 +187,8 @@ export function openLogCall(callId = null, { onSaved } = {}) {
     const t = e.target;
     const rowEl = t.closest('[data-row]');
     const n = rowEl ? Number(rowEl.dataset.row) : -1;
+    const pt = t.closest('[data-pick-theme]');
+    if (pt && n >= 0) { e.preventDefault(); rows[n].theme = pt.dataset.pickTheme; rows[n].themeTouched = true; paintSugg(n); return; }
     const v = t.closest('[data-verdict]');
     if (v && n >= 0) { rows[n].verdict = rows[n].verdict === v.dataset.verdict ? null : v.dataset.verdict; rows[n].verdictTouched = true; paintSugg(n); return; }
     const fu = t.closest('[data-fu]');

@@ -114,6 +114,15 @@ The app uses two thresholds:
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
 
+## How matching is tuned to your themes
+
+These changes came from an analysis of your data: 161 questions, 33 themes and 331 labels.
+- **Your themes are the main answer key.** Matching Rules › **Your themes as the answer key** treats every pair of themed questions as an example. On your data that's 4,095 pairs. It shows how precise the same-theme threshold is and how much it finds, and recommends a better balance when there is one.
+- **The labels match how you think about themes.** The deck's answers are **Same theme**, **Same area, different theme** and **Unrelated**, all styled the same. There's also a small link for **exactly the same question**. Older "Same topic" labels still count as same theme until you review them.
+- **Labels that disagree with your themes** are listed on that card with one-tap fixes, and To do points to them. On your data, 68 of 231 checkable labels disagreed.
+- **Theme suggestions show the 3 best fits:** in To do, Log a call and the Library's theme picker. On your data the right theme was the first guess 85% of the time and in the top 3 every time.
+- **Same-category bonus:** two questions in the same category get 5 extra points (adjustable in Smart matching). It raised agreement with your themes slightly, without hurting spot checks.
+
 ## Spot check: accuracy on typical questions
 
 Calibrate matching has two decks:
