@@ -25,6 +25,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   sameThreshold: 70,
   sameWordThreshold: 60,
   categoryBonus: 5,
+  strictThemes: false, // true: a theme is exactly the same question
   ignoreWords: ['Novara Flex', 'Novara', 'Flex'],
   customRules: [
     { id: 1, text: 'Flag answers under word threshold for brevity review', enabled: true },
@@ -585,6 +586,8 @@ function resolveEntry(d, entry) {
 function addCheckPairs(d, ids, label) {
   if (label === true) label = 'theme';
   if (label === false) label = 'unrelated';
+  // Strict themes: being in a theme means asking the same question; anything else is unrelated.
+  if (cfgOf(d).strictThemes) label = label === 'theme' ? 'same' : label === 'area' ? 'unrelated' : label;
   const cfg = cfgOf(d);
   if (!Array.isArray(cfg.matchCheck)) cfg.matchCheck = structuredClone(state.config.matchCheck || []);
   for (let i = 1; i < ids.length; i++) {
@@ -777,7 +780,15 @@ export function startFresh(keep) {
     next.review = { resolved: [] };
     next.matchCheck = [];
     next.accounts = cfg.accounts || {};
+    next.inbox = { dismissed: {}, snoozed: {} };
+    delete next.modelComparison;
     delete next.lastImport;
+    if (keep.strict) {
+      // Themes mean exactly the same question from here on. The same-category bonus was tuned for
+      // broader themes and could merge different questions that share a category, so it starts at 0.
+      next.strictThemes = true;
+      next.categoryBonus = 0;
+    }
     d.items = keptItems;
     d.categories = keep.categories ? d.categories : [...new Set(keptItems.map((x) => x.topic))];
     d.insightConfig = next;
@@ -913,4 +924,58 @@ export function adoptModel(modelId) {
   if (same == null) same = Math.round(topic + (100 - topic) * 0.48);
   same = Math.max(same, topic + 5);
   return updateConfig({ semanticModel: modelId, semanticThreshold: topic, sameThreshold: same, modelThresholds: saved }).then((ok) => ok && { topic, same, how });
+}
+
+// ---------- Reset matching ----------
+const MATCH_CARD = /^(fit|group|dup|conflict):/;
+const THRESHOLD_KEYS = ['semanticThreshold', 'sameThreshold', 'matchThreshold', 'sameWordThreshold', 'minShared', 'overlapRatio', 'jaccardRatio', 'categoryBonus'];
+
+/** How much learned matching there is, for the reset dialog. */
+export function matchingStats() {
+  const c = state.config;
+  const cards = [...Object.keys(c.inbox?.dismissed || {}), ...Object.keys(c.inbox?.snoozed || {})].filter((k) => MATCH_CARD.test(k)).length;
+  return {
+    labels: (c.matchCheck || []).length,
+    decisions: (c.review?.resolved || []).length + cards,
+    model: semantic.modelInfo(c.semanticModel).name,
+    custom: semantic.activeModel(c) !== semantic.DEFAULT_MODEL || THRESHOLD_KEYS.some((k) => c[k] !== (k === 'categoryBonus' && c.strictThemes ? 0 : DEFAULT_CONFIG[k])),
+  };
+}
+
+/**
+ * Forget what matching has learned, without touching questions, themes or categories.
+ * opts: { examples, thresholds, vocabulary }. Returns a snapshot for undo.
+ */
+export function resetMatching(opts) {
+  const keys = ['matchCheck', 'review', 'inbox', 'modelComparison', 'semanticModel', 'modelThresholds', ...THRESHOLD_KEYS, 'ignoreWords', 'synonyms'];
+  const snapshot = Object.fromEntries(keys.map((k) => [k, structuredClone(state.config[k] ?? null)]));
+  return mutate((d) => {
+    const c = cfgOf(d);
+    if (opts.examples) {
+      c.matchCheck = [];
+      c.review = { ...(c.review || {}), resolved: [] };
+      const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !MATCH_CARD.test(k)));
+      c.inbox = { dismissed: keep(c.inbox?.dismissed), snoozed: keep(c.inbox?.snoozed) };
+      delete c.modelComparison;
+    }
+    if (opts.thresholds) {
+      delete c.semanticModel;
+      delete c.modelThresholds;
+      delete c.modelComparison;
+      for (const k of THRESHOLD_KEYS) c[k] = DEFAULT_CONFIG[k];
+      if (c.strictThemes) c.categoryBonus = 0; // tuned for broader themes; off for "exactly the same question"
+    }
+    if (opts.vocabulary) {
+      c.ignoreWords = [...DEFAULT_CONFIG.ignoreWords];
+      c.synonyms = structuredClone(DEFAULT_CONFIG.synonyms);
+    }
+  }).then((ok) => ok && snapshot);
+}
+
+/** Put back what resetMatching removed. */
+export function undoResetMatching(snapshot) {
+  return mutate((d) => {
+    const c = cfgOf(d);
+    for (const [k, v] of Object.entries(snapshot)) { if (v == null) delete c[k]; else c[k] = structuredClone(v); }
+  });
 }

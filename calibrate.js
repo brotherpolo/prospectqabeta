@@ -12,6 +12,7 @@ let root = null;
 let keysBound = false;
 
 const key = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+const strict = () => state.config.strictThemes === true;
 
 /** Pairs closest to either threshold, each question at most twice, half near each threshold. */
 function buildDeck() {
@@ -26,7 +27,8 @@ function buildDeck() {
       const s = idx.compare(a, b).score;
       if (s < 15) continue;
       const dT = Math.abs(s - idx.threshold), dS = Math.abs(s - idx.sameThreshold);
-      cands.push({ a, b, s, u: Math.min(dT, dS), near: dS < dT ? 'same' : 'topic' });
+      // Strict themes: only the "same question" bar matters.
+      cands.push(idx.strict ? { a, b, s, u: dS, near: 'same' } : { a, b, s, u: Math.min(dT, dS), near: dS < dT ? 'same' : 'topic' });
     }
   }
   cands.sort((p, q) => p.u - q.u);
@@ -35,7 +37,7 @@ function buildDeck() {
   for (const c of cands) {
     if (picked.length >= DECK) break;
     if ((used.get(c.a) || 0) >= 2 || (used.get(c.b) || 0) >= 2) continue;
-    if (per[c.near] >= DECK / 2) continue;
+    if (!idx.strict && per[c.near] >= DECK / 2) continue;
     take(c);
   }
   for (const c of cands) { // fill if one side ran short
@@ -83,7 +85,7 @@ export function mount(el, params = {}) {
     document.addEventListener('keydown', (e) => {
       if (!location.hash.startsWith('#/calibrate') || !root?.isConnected) return;
       if (document.getElementById('dialog').open || isTyping(document.activeElement) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const map = { 1: 'theme', 2: 'area', 3: 'unrelated', 4: 'same' };
+      const map = strict() ? { 1: 'same', 2: 'unrelated' } : { 1: 'theme', 2: 'area', 3: 'unrelated', 4: 'same' };
       if (map[e.key]) { e.preventDefault(); answer(map[e.key]); }
       else if (e.key.toLowerCase() === 's') { e.preventDefault(); skip(); }
       else if (e.key === 'Backspace') { e.preventDefault(); back(); }
@@ -116,7 +118,7 @@ const page = (inner) => `
         <h1 class="page-title">Calibrate matching</h1>
         <p class="page-sub">${ui.kind === 'spot'
           ? 'Random pairs from every score level. Your answers measure how accurate matching is on typical questions, not just the hard ones.'
-          : 'Pairs the app is least sure about. Your answers teach it where one theme ends and the next begins.'}</p>
+          : strict() ? 'Pairs the app is least sure about. Your answers teach it exactly where “the same question” begins.' : 'Pairs the app is least sure about. Your answers teach it where one theme ends and the next begins.'}</p>
       </div>
       <div class="page-actions">
         <div class="tabs" role="tablist" aria-label="Deck type">
@@ -150,12 +152,12 @@ function card(c) {
     <section class="card calib-card" aria-live="polite">
       <div class="calib-pair">${side(c.a)}<div class="calib-vs" aria-hidden="true">vs</div>${side(c.b)}</div>
       <div class="calib-actions" role="group" aria-label="How are these two related?">
-        ${['theme', 'area', 'unrelated'].map((k, n) => `
+        ${(strict() ? ['same', 'unrelated'] : ['theme', 'area', 'unrelated']).map((k, n) => `
           <button type="button" class="calib-btn" data-label="${k}">
-            <strong>${LABELS[k].label} <span class="kbd">${n + 1}</span></strong><span>${LABELS[k].hint}</span>
+            <strong>${LABELS[k].label} <span class="kbd">${n + 1}</span></strong><span>${strict() && k === 'unrelated' ? 'Anything that isn’t the same question, even on the same subject.' : LABELS[k].hint}</span>
           </button>`).join('')}
       </div>
-      <button type="button" class="link-btn calib-sameq" data-label="same">These ask exactly the same question <span class="kbd">4</span></button>
+      ${strict() ? '' : '<button type="button" class="link-btn calib-sameq" data-label="same">These ask exactly the same question <span class="kbd">4</span></button>'}
       <div class="calib-foot">
         <button type="button" class="link-btn" data-act="back" ${ui.done.length ? '' : 'disabled'}>← Back</button>
         <span class="muted">Scores are hidden so they don’t sway you.</span>
@@ -200,7 +202,7 @@ function summary() {
       <h2 class="card-title">${ui.deck.length ? 'Deck done. Thank you.' : 'Nothing left to check right now.'}</h2>
       ${ui.deck.length ? `<p>This round: ${counts.theme} same theme, ${counts.area} same area, ${counts.unrelated} unrelated${counts.same ? `, ${counts.same} same question` : ''}${counts.skip ? `, ${counts.skip} skipped` : ''}. ${pluralize(L.length, 'example')} in total.</p>`
         : '<p class="muted">Every pair near the thresholds has been labeled. New questions will bring new pairs.</p>'}
-      ${row('Same theme (grouping into themes)', meaning ? state.config.semanticThreshold : state.config.matchThreshold, recT, topicPos, topicNeg,
+      ${strict() ? '' : row('Same theme (grouping into themes)', meaning ? state.config.semanticThreshold : state.config.matchThreshold, recT, topicPos, topicNeg,
         `at least 10 same-theme and 10 other examples (now ${topicPos.length} and ${topicNeg.length})`, meaning ? 'semanticThreshold' : 'matchThreshold')}
       ${row('Same question (duplicates and conflicts)', meaning ? state.config.sameThreshold : state.config.sameWordThreshold, recS, samePos, sameNeg,
         `at least 5 “same question” and 10 other examples (now ${samePos.length} and ${sameNeg.length})`, meaning ? 'sameThreshold' : 'sameWordThreshold')}

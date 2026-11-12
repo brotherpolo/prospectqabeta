@@ -114,6 +114,26 @@ The app uses two thresholds:
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
 
+## What a theme means
+
+Matching rules › **What a theme means** sets the definition for everyone:
+- **Exactly the same question:** the same question asked in different words, where one answer fits all of them. Anything else is unrelated. Themes, theme suggestions, duplicate warnings and conflict flags all use the **Same question** threshold. The calibration deck asks just **Same question / Unrelated**.
+- **Same topic:** closely related questions that one approved answer could mostly cover. This is the original, broader definition.
+
+Either way, **Similar questions** and search by meaning use the broader **Related** threshold, because they're for finding questions, not filing them. **Start fresh** offers to switch to *exactly the same question*. It also sets the same-category bonus to 0, since that bonus was tuned for broader themes.
+
+## Resetting matching
+
+Matching rules › **Reset matching** forgets what matching has learned, without touching questions, themes or categories. You choose what to clear:
+
+| Option | What it clears | Default |
+|---|---|---|
+| **Matching examples and decisions** | calibration and spot-check labels, "not related" and "not this theme" decisions from Review and To do, and the last model comparison | ticked |
+| **Thresholds and model** | back to all-MiniLM-L6-v2 and its default thresholds; saved settings for other models are cleared | ticked |
+| **Abbreviations and ignored words** | back to defaults | unticked |
+
+Download a backup first from the dialog, then type `reset` to confirm. Undo is offered right after.
+
 ## How matching is tuned to your themes
 
 These changes came from an analysis of your data: 161 questions, 33 themes and 331 labels.

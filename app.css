@@ -1159,3 +1159,6 @@ a.heat-cell:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
 .conflict-q { font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .theme-alts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .chip-sm { height: 26px; padding: 0 10px; font-size: 12px; }
+/* The deck's answers share the width equally, however many there are (2 for strict themes, 3 otherwise). */
+.calib-actions, .calib-actions[role] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .calib-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }

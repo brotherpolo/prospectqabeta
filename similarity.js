@@ -94,7 +94,12 @@ export function createIndex(items, cfg, vectors = null) {
   // Models score on different scales, so offsets are measured in "spread" units: the gap between
   // the two thresholds (28 points for the default model, where these offsets were tuned).
   const scale = semantic ? Math.max(8, sameThreshold - threshold) / 28 : 1;
-  const themeThreshold = semantic ? Math.round(threshold + 6 * scale) : threshold;
+  // Theme definition. Strict: a theme is exactly the same question, so grouping into themes, theme fit
+  // and suggestions all use the "same question" bar. Otherwise themes group at the broader related bar.
+  // Search and "Similar questions" always use the related bar: they're for finding, not filing.
+  const strict = cfg.strictThemes === true;
+  const groupThreshold = strict ? sameThreshold : threshold;
+  const themeThreshold = strict ? groupThreshold : semantic ? Math.round(threshold + 6 * scale) : threshold;
   const pairCache = new Map();
   let pairs = null;
   let groups = null;
@@ -142,9 +147,10 @@ export function createIndex(items, cfg, vectors = null) {
     const list = [];
     function tryJoin(g, id) {
       const avg = g.ids.reduce((s, m) => s + compare(m, id).score, 0) / g.ids.length;
-      if (avg >= threshold - slack) { g.ids.push(id); owner.set(id, g); }
+      if (avg >= groupThreshold - slack) { g.ids.push(id); owner.set(id, g); }
     }
     for (const p of allPairs()) {
+      if (p.score < groupThreshold) continue;
       const ga = owner.get(p.a), gb = owner.get(p.b);
       if (!ga && !gb) {
         const g = { ids: [p.a, p.b], score: p.score };
@@ -215,6 +221,8 @@ export function createIndex(items, cfg, vectors = null) {
       const vs = members.map((m) => vectors.get(m.id)).filter(Boolean);
       if (!vs.length) return 0;
       const near = Math.max(...vs.map((m) => dot(v, m)));
+      // Strict themes: a question belongs only if it asks the same thing as one of the members.
+      if (strict) return Math.max(0, Math.round(near * 100));
       const c = new Float32Array(v.length);
       vs.forEach((m) => { for (let i = 0; i < m.length; i++) c[i] += m[i]; });
       const norm = Math.hypot(...c) || 1;
@@ -242,6 +250,6 @@ export function createIndex(items, cfg, vectors = null) {
 
   return {
     compare, allPairs, groups: getGroups, similarTo, bestMatch, bestMatchByVector, tokens,
-    mode, threshold, sameThreshold, themeThreshold, scale, themeFit, bestTheme, rankThemes,
+    mode, threshold, sameThreshold, themeThreshold, groupThreshold, strict, scale, themeFit, bestTheme, rankThemes,
   };
 }

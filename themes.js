@@ -42,7 +42,7 @@ export function update() {
       <header class="page-head">
         <div>
           <h1 class="page-title">Themes</h1>
-          <p class="page-sub">Name each theme, choose its approved answer, and decide which questions belong. Changes save for everyone.</p>
+          <p class="page-sub">${state.config.strictThemes ? 'A theme is <strong>exactly the same question</strong>, asked in different words: one approved answer fits every question in it.' : 'A theme groups closely related questions that one approved answer could mostly cover.'} Name each theme, choose its approved answer, and decide which questions belong. <a href="#/rules">Change the definition</a></p>
         </div>
         <button type="button" class="btn btn-primary" data-act="new">${icon('plus', 'icon-sm')}New theme</button>
       </header>

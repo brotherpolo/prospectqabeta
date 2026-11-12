@@ -3,10 +3,12 @@
 import {
   state, updateConfig, DEFAULT_CONFIG, getItem, currentVectors, semanticStatus, labelPair,
   MODELS, activeModelId, compareModels, adoptModel, onModelProgress,
+  matchingStats, resetMatching, undoResetMatching,
 } from './store.js';
 import { LABELS, LEGACY_LABELS, labelName, fitThreshold, accuracyAt, spotSummary, themeThresholdFit, labelConflicts, themeById, themeHex } from './model.js';
 import { createIndex } from './similarity.js';
-import { toast, toastError } from './ui.js';
+import { toast, toastError, openDialog } from './ui.js';
+import { downloadBackup } from './calls.js';
 import { esc, icon, debounce, pluralize, relTime, isThemeLabel, isSameLabel } from './utils.js';
 
 let root = null;
@@ -35,19 +37,28 @@ export function mount(el) {
 
       <div class="rules-layout">
         <div class="stack">
+          <section class="card" aria-label="What a theme means">
+            <div class="card-head"><h2 class="card-title">What a theme means</h2></div>
+            <div class="choice-list" role="radiogroup" aria-label="Theme definition">
+              <label class="choice"><input type="radio" name="theme-def" value="strict" data-theme-def><span><strong>Exactly the same question</strong><span class="muted">Asked in different words, but one answer fits all of them. Anything else is unrelated. Themes stay small and precise, which suits consistency checks.</span></span></label>
+              <label class="choice"><input type="radio" name="theme-def" value="topic" data-theme-def><span><strong>Same topic</strong><span class="muted">Closely related questions that one approved answer could mostly cover. Themes are broader.</span></span></label>
+            </div>
+            <p class="field-hint" data-def-hint></p>
+          </section>
+
           <section class="card">
             <div class="card-head"><h2 class="card-title">Smart matching</h2><span class="sem-state" data-sem></span></div>
             <label class="radio-line"><input type="checkbox" class="switch" data-toggle-sem>Match questions by meaning</label>
             <p class="field-hint">An open AI model (<strong data-model-name></strong>) runs in your browser, so questions never leave it. It downloads once (about <span data-model-size></span>) and is cached. Account, contact and rep names are removed first, so questions don’t match just because they mention the same prospect.</p>
             <div class="range-field">
-              <div class="range-top"><label for="r-semanticThreshold">Same topic at</label><output id="o-semanticThreshold"></output></div>
+              <div class="range-top"><label for="r-semanticThreshold" data-lbl-topic>Same topic at</label><output id="o-semanticThreshold"></output></div>
               <input type="range" id="r-semanticThreshold" data-key="semanticThreshold" min="25" max="75" step="1">
-              <p class="field-hint">Questions scoring at or above this are grouped into themes and suggested for review.</p>
+              <p class="field-hint" data-hint-topic>Questions scoring at or above this are grouped into themes and suggested for review.</p>
             </div>
             <div class="range-field">
               <div class="range-top"><label for="r-sameThreshold">Same question at</label><output id="o-sameThreshold"></output></div>
               <input type="range" id="r-sameThreshold" data-key="sameThreshold" min="45" max="95" step="1">
-              <p class="field-hint">A higher bar for “asking the same thing”: drives duplicate warnings, import close matches and conflict flags.</p>
+              <p class="field-hint" data-hint-same>A higher bar for “asking the same thing”: drives duplicate warnings, import close matches and conflict flags.</p>
             </div>
             <div class="range-field">
               <div class="range-top"><label for="r-shortWordThreshold">Brief answer threshold</label><output id="o-shortWordThreshold"></output></div>
@@ -97,7 +108,16 @@ export function mount(el) {
               <select class="select" id="pair-rel" style="max-width:170px">${Object.entries(LABELS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
               <button class="btn" type="submit">${icon('plus', 'icon-sm')}Add pair</button>
             </form>
-            <p class="field-hint" style="margin-top:8px">Decisions in Review and Themes add examples too: approving, linking or adding to a theme counts as same topic; dismissing or removing counts as unrelated.</p>
+            <p class="field-hint" style="margin-top:8px">Decisions in Review, To do and Themes add examples too: approving or adding a question to a theme counts as a match; dismissing or removing counts as not.</p>
+          </section>
+
+          <section class="card danger-zone" aria-label="Reset matching">
+            <div>
+              <h2 class="card-title">Reset matching</h2>
+              <p class="muted">Forget what matching has learned and start calibration from scratch. Questions, themes and categories stay exactly as they are.</p>
+              <p class="field-hint" data-reset-stats></p>
+            </div>
+            <button type="button" class="btn btn-danger-outline" data-act="reset-matching">Reset matching…</button>
           </section>
         </div>
 
@@ -152,6 +172,10 @@ export function mount(el) {
   el.onsubmit = onSubmit;
   el.onchange = (e) => {
     if (e.target.matches('[data-toggle-sem]')) updateConfig({ semanticMatching: e.target.checked });
+    if (e.target.matches('[data-theme-def]')) {
+      const strict = e.target.value === 'strict';
+      updateConfig({ strictThemes: strict }).then((ok) => ok && toast(strict ? 'Themes now mean exactly the same question' : 'Themes now mean the same topic'));
+    }
     if (e.target.matches('[data-relabel]')) {
       const [a, b] = e.target.dataset.relabel.split('-').map(Number);
       labelPair(a, b, e.target.value, 'manual').then((ok) => ok && toast('Label updated'));
@@ -199,7 +223,7 @@ const paintCheck = debounce(() => {
     <p>Matching by <strong>${meaning ? 'meaning' : 'shared words'}</strong> · ${pluralize(scored.length, 'example')} · ${pluralize(groups.length, 'suggested group')}</p>
     ${spot.n ? `<div class="check-line"><span><strong>Typical accuracy</strong> (spot check, ${pluralize(spot.n, 'pair')}${spot.n < 20 ? ', early estimate' : ''}): about ${pct(spot.accTopic)} of question pairs sorted as you would; ${pct(spot.acc)} counting “same question” separately.</span></div>`
       : `<div class="check-line"><span class="field-hint">No typical-accuracy figure yet: these examples are mostly borderline cases. <a href="#/calibrate?kind=spot">Do a spot check</a>.</span></div>`}
-    ${line('Same theme', thT, tPos, tNeg, recT, meaning ? 'semanticThreshold' : 'matchThreshold', `Tuning needs 10 same-theme and 10 other examples (${tPos.length}/${tNeg.length}).`)}
+    ${state.config.strictThemes ? '' : line('Same theme', thT, tPos, tNeg, recT, meaning ? 'semanticThreshold' : 'matchThreshold', `Tuning needs 10 same-theme and 10 other examples (${tPos.length}/${tNeg.length}).`)}
     ${line('Same question', thS, sPos, sNeg, recS, meaning ? 'sameThreshold' : 'sameWordThreshold', `Tuning needs 5 “same question” and 10 others (${sPos.length}/${sNeg.length}).`)}`
     : 'No examples yet. Calibrate to add some.';
   const verdict = (p) => {
@@ -292,7 +316,7 @@ function paintThemeFit() {
   if (!el) return;
   const f = themeThresholdFit();
   if (!f) { el.innerHTML = '<p class="muted">Needs at least 5 confirmed themes with 2 or more questions each.</p>'; return; }
-  const key = currentVectors() ? 'semanticThreshold' : 'matchThreshold';
+  const key = state.config.strictThemes ? (currentVectors() ? 'sameThreshold' : 'sameWordThreshold') : (currentVectors() ? 'semanticThreshold' : 'matchThreshold');
   const better = f.best.t !== f.current.t && f.best.f1 - f.current.f1 >= 0.02;
   el.innerHTML = `
     <p style="font-size:13px">${pluralize(f.pairs, 'pair')} from ${pluralize(f.themes, 'theme')} (${f.samePairs} in the same theme).</p>
@@ -331,8 +355,65 @@ function paintConflicts() {
     }).join('')}${list.length > 40 ? `<p class="field-hint">Showing 40 of ${list.length}; more appear as you go.</p>` : ''}</div>` : ''}`;
 }
 
+function paintDefinition() {
+  const strict = state.config.strictThemes === true;
+  root.querySelectorAll('[data-theme-def]').forEach((r) => { r.checked = r.value === (strict ? 'strict' : 'topic'); });
+  const lt = root.querySelector('[data-lbl-topic]'), ht = root.querySelector('[data-hint-topic]'), hs = root.querySelector('[data-hint-same]');
+  if (lt) lt.textContent = strict ? 'Related at' : 'Same topic at';
+  if (ht) ht.textContent = strict
+    ? 'For finding, not filing: “Similar questions” on each question and search by meaning use this broader bar.'
+    : 'Questions scoring at or above this are grouped into themes and suggested for review.';
+  if (hs) hs.textContent = strict
+    ? 'Questions at or above this are the same question: they’re grouped into themes, and it drives theme suggestions, duplicate warnings and conflict flags.'
+    : 'A higher bar for “asking the same thing”: drives duplicate warnings, import close matches and conflict flags.';
+  const dh = root.querySelector('[data-def-hint]');
+  if (dh) dh.textContent = strict
+    ? `Themes group at the “Same question” bar (${state.config.sameThreshold}%). Changing this doesn’t move existing questions; themes you’ve already confirmed stay as they are.`
+    : `Themes group at the “Same topic” bar (${state.config.semanticThreshold}%). Changing this doesn’t move existing questions; themes you’ve already confirmed stay as they are.`;
+}
+
+function paintResetStats() {
+  const el = root?.querySelector('[data-reset-stats]');
+  if (!el) return;
+  const m = matchingStats();
+  el.textContent = `Now: ${pluralize(m.labels, 'matching example')}, ${pluralize(m.decisions, 'review decision')}, model ${m.model}${m.custom ? ' with tuned settings' : ' with default settings'}.`;
+}
+
+function openResetMatching() {
+  const m = matchingStats();
+  openDialog({
+    title: 'Reset matching',
+    body: `<div class="stack-12">
+      <p>Choose what to forget. Your questions, themes, categories and the theme definition aren’t affected.</p>
+      <label class="choice"><input type="checkbox" data-r="examples" checked><span><strong>Matching examples and decisions</strong><span class="muted">${pluralize(m.labels, 'calibration and spot-check label')}, ${pluralize(m.decisions, '“not related” or “not this theme” decision')} from Review and To do, and the last model comparison. Dismissed suggestions can reappear.</span></span></label>
+      <label class="choice"><input type="checkbox" data-r="thresholds" checked><span><strong>Thresholds and model</strong><span class="muted">Back to all-MiniLM-L6-v2 at its default thresholds (now ${esc(m.model)}). Settings saved for other models are cleared.</span></span></label>
+      <label class="choice"><input type="checkbox" data-r="vocabulary"><span><strong>Abbreviations and ignored words</strong><span class="muted">Back to the defaults. These are rules you typed in, so they’re kept unless you tick this.</span></span></label>
+      <p><button type="button" class="btn btn-sm" data-pre>Download a backup first</button> <span class="muted small" data-pre-done></span></p>
+      <div class="field"><label class="field-label" for="reset-confirm">Type <span class="kbd">reset</span> to confirm</label><input class="input" id="reset-confirm" autocomplete="off"></div>
+    </div>`,
+    foot: '<div class="right"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-danger" data-go disabled>Reset matching</button></div>',
+    onMount: (d) => {
+      const go = d.querySelector('[data-go]'), input = d.querySelector('#reset-confirm');
+      const opts = () => Object.fromEntries([...d.querySelectorAll('[data-r]')].map((c) => [c.dataset.r, c.checked]));
+      const check = () => { go.disabled = input.value.trim().toLowerCase() !== 'reset' || !Object.values(opts()).some(Boolean); };
+      input.addEventListener('input', check);
+      d.querySelectorAll('[data-r]').forEach((c) => c.addEventListener('change', check));
+      d.querySelector('[data-pre]').addEventListener('click', async () => { await downloadBackup(); d.querySelector('[data-pre-done]').textContent = 'Saved to your downloads.'; });
+      go.addEventListener('click', async () => {
+        const o = opts();
+        go.disabled = true;
+        const snap = await resetMatching(o);
+        d.close();
+        if (snap) toast('Matching reset. Calibrate when you’re ready.', { duration: 10000, action: { label: 'Undo', run: () => undoResetMatching(snap).then((ok) => ok && toast('Matching restored')) } });
+      });
+    },
+  });
+}
+
 export function update() {
   if (!root) return;
+  paintDefinition();
+  paintResetStats();
   paintThemeFit();
   paintConflicts();
   const am = MODELS.find((m) => m.id === activeModelId());
@@ -393,6 +474,7 @@ async function onClick(e) {
     finally { off(); run.active = false; run.model = null; paintModels(); }
     return;
   }
+  if (t.closest('[data-act="reset-matching"]')) { openResetMatching(); return; }
   if (t.closest('[data-act="conflicts"]')) {
     const el = root.querySelector('[data-conflicts]');
     el.dataset.open = el.dataset.open === '1' ? '0' : '1';

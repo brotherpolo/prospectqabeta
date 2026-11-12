@@ -145,7 +145,7 @@ export function openLogCall(callId = null, { onSaved } = {}) {
         if (!r.themeTouched) r.theme = `t:${fit.themeId}`;
         const peer = state.items.find((i) => i.themeId === fit.themeId);
         if (!r.topicTouched && peer) r.topic = peer.topic;
-      } else if (m && m.score >= idx.threshold && !m.item.themeId) {
+      } else if (m && m.score >= idx.groupThreshold && !m.item.themeId) {
         // Close to a question that has no theme yet: offer a new theme with it.
         r.suggestion = { score: m.score, newWith: m.item };
         if (!r.themeTouched) r.theme = `n:${m.item.id}`;

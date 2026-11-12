@@ -272,7 +272,7 @@ export function computeInbox() {
     const k = p.a < p.b ? `${p.a}-${p.b}` : `${p.b}-${p.a}`;
     const opp = (x, y) => x.verdict === 'no' && ['yes', 'partial'].includes(y.verdict);
     if (opp(a, b) || opp(b, a)) push({ type: 'conflict', key: `conflict:${k}`, prio: 3, a, b, score: p.score });
-    else if (!labeled.has(k) && !(a.themeId && a.themeId === b.themeId)) push({ type: 'dup', key: `dup:${k}`, prio: 4, a, b, score: p.score });
+    else if (!idx.strict && !labeled.has(k) && !(a.themeId && a.themeId === b.themeId)) push({ type: 'dup', key: `dup:${k}`, prio: 4, a, b, score: p.score });
   }
 
   // Unthemed questions that fit an existing theme
@@ -437,7 +437,7 @@ export function spotSummary() {
   const idx = getIndex();
   const L = scoredLabels().filter((p) => p.from === 'spot');
   if (!L.length) return { n: 0 };
-  const verdict = (s) => (s >= idx.sameThreshold ? 'same' : s >= idx.threshold ? 'theme' : 'unrelated');
+  const verdict = (s) => (s >= idx.sameThreshold ? 'same' : s >= idx.groupThreshold ? 'theme' : 'unrelated');
   const want = (l) => (isSameLabel(l) ? 'same' : isThemeLabel(l) ? 'theme' : 'unrelated');
   const counts = bandCounts();
   const per = counts.map(() => ({ n: 0, ok: 0, okTopic: 0 }));
@@ -445,7 +445,7 @@ export function spotSummary() {
     const b = per[bandOf(p.score)];
     b.n++;
     if (verdict(p.score) === want(p.label)) b.ok++;
-    if ((p.score >= idx.threshold) === isThemeLabel(p.label)) b.okTopic++;
+    if ((p.score >= idx.groupThreshold) === isThemeLabel(p.label)) b.okTopic++;
   }
   let w = 0, acc = 0, accTopic = 0;
   per.forEach((b, i) => { if (b.n) { w += counts[i]; acc += counts[i] * (b.ok / b.n); accTopic += counts[i] * (b.okTopic / b.n); } });
@@ -481,7 +481,7 @@ export function themeThresholdFit() {
     };
     let best = at(20);
     for (let t = 21; t <= 95; t++) { const r = at(t); if (r.f1 > best.f1) best = r; }
-    value = { current: at(idx.threshold), best, pairs: pos.length + neg.length, samePairs: pos.length, themes: usable };
+    value = { current: at(idx.groupThreshold), best, pairs: pos.length + neg.length, samePairs: pos.length, themes: usable };
   }
   fitMemo = { idx, value };
   return value;

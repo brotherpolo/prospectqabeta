@@ -236,7 +236,7 @@ function confirmDelete(callId) {
   });
 }
 
-async function downloadBackup() {
+export async function downloadBackup() {
   const data = backupData();
   const stamp = todayISO();
   downloadText(`QA_Hub_restore_${stamp}.json`, JSON.stringify(data, null, 1));
@@ -273,7 +273,8 @@ function openStartFresh() {
         <span class="field-label">2 · Choose what to keep</span>
         <label class="radio-line"><input type="checkbox" data-keep="categories" checked>Categories (${state.categories.length})</label>
         <label class="radio-line"><input type="checkbox" data-keep="rules" checked>Matching rules, coaching rules and abbreviations</label>
-        <label class="radio-line"><input type="checkbox" data-keep="approved" ${approved ? '' : 'disabled'}>Approved answers (${approved}), so new questions match against them</label>
+        <label class="radio-line"><input type="checkbox" data-keep="approved" ${approved ? '' : 'disabled'}>Approved answers (${approved}) and their themes. Leave unticked if your themes are changing meaning.</label>
+        <label class="radio-line"><input type="checkbox" data-keep="strict" checked>From now on, a theme means <strong>exactly the same question</strong>; anything else is unrelated</label>
       </div>
       <div class="field">
         <label for="fresh-confirm" class="field-label">3 · Type <span class="kbd">start fresh</span> to confirm</label>

@@ -172,7 +172,7 @@ async function onClick(e) {
       break;
     }
     case 'dup-diff':
-      if (await labelPair(Number(b.dataset.a), Number(b.dataset.b), 'theme', 'inbox')) toast('Noted as different questions');
+      if (await labelPair(Number(b.dataset.a), Number(b.dataset.b), state.config.strictThemes ? 'unrelated' : 'theme', 'inbox')) toast('Noted as different questions');
       break;
     case 'fit-add': {
       const snap = themeSnapshot();
