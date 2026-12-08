@@ -1,0 +1,176 @@
+/* Novara brand layer. Loaded after app.css; changes colors, type and frame only.
+   Palette: Novara Black, White, Violet #2C0D59, Dark Violet #0E031E, Bright Violet #7146C6,
+   Gray #D0CFCF, Orange #EA3C25, Glow (Violet to Orange). Secondaries for status: Amber #FD9E1E,
+   #A01036 (blocked), #FCE586. No green or red for status; every status also has a word. */
+
+:root {
+  --nv-black: #000000;
+  --nv-violet: #2C0D59;
+  --nv-dviolet: #0E031E;
+  --nv-bviolet: #7146C6;
+  --nv-gray: #D0CFCF;
+  --nv-orange: #EA3C25;
+  --nv-amber: #FD9E1E;
+  --nv-crimson: #A01036;
+  --nv-yellow: #FCE586;
+  --glow: linear-gradient(90deg, #2C0D59 0%, #7146C6 48%, #EA3C25 100%);
+
+  --ground: #F6F5F5;            /* Gray at 20% */
+  --surface: #FFFFFF;
+  --surface-2: #FAFAFA;
+  --tint: #F1EFF5;              /* Bright Violet at 10% */
+  --line: #E3E2E2;              /* Gray at 60% */
+  --line-soft: #ECEBEB;
+  --line-strong: #D0CFCF;
+  --ink: #0E031E;
+  --ink-2: #2C0D59;
+  --muted: #615079;             /* Violet at 75% */
+  --faint: #7C6998;             /* Violet at 62% */
+  --accent: #7146C6;
+  --accent-hover: #2C0D59;
+  --accent-ink: #2C0D59;
+  --accent-soft: #EAE3F6;       /* Bright Violet at 14% */
+  --accent-row: #F4F1FA;
+  --warn-ink: #A01036;
+  --warn-soft: #FEF6D6;         /* #FCE586 at 35% */
+  --warn-line: #FCE586;
+  --ok: #7146C6;                /* Brand rule: Violet means on track / complete */
+  --ok-ink: #2C0D59;
+  --ok-soft: #EAE3F6;
+  --danger: #A01036;
+  --danger-soft: #FBEFF2;
+  --backdrop: rgba(14, 3, 30, 0.55);
+  --shadow: none;
+  --shadow-lg: 0 24px 60px rgba(14, 3, 30, 0.28);
+  --radius: 4px;
+  --radius-lg: 6px;
+  --font: "Aeonik", Arial, Helvetica, sans-serif;
+  --mono: "Aeonik Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #000000;
+    --surface: #0F0F0F;
+    --surface-2: #151414;
+    --tint: #1A1426;
+    --line: #262525;
+    --line-soft: #1C1B1B;
+    --line-strong: #3E3E3E;
+    --ink: #FFFFFF;
+    --ink-2: #E8E7E7;
+    --muted: #D0CFCF;
+    --faint: #A6A5A5;
+    --accent: #A58BE0;
+    --accent-hover: #C3B1EC;
+    --accent-ink: #C3B1EC;
+    --accent-soft: #221836;
+    --accent-row: #17112A;
+    --warn-ink: #FD9E1E;
+    --warn-soft: #2A1C05;
+    --warn-line: #6B4A12;
+    --ok: #A58BE0;
+    --ok-ink: #C3B1EC;
+    --ok-soft: #221836;
+    --danger: #FF6653;
+    --danger-soft: #2E0E15;
+  }
+}
+
+/* Type: Arial until Aeonik is licensed for the web; tighter, more geometric headings */
+.page-title { font-weight: 700; letter-spacing: -0.01em; }
+.kpi-value { font-family: var(--font); font-weight: 700; letter-spacing: -0.02em; }
+
+/* ---------- Frame: black sidebar with the wordmark and a Glow edge ---------- */
+.sidebar { background: var(--nv-black); color: #FFFFFF; border-right: 0; position: sticky; }
+.sidebar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.sidebar .brand { flex-direction: column; align-items: flex-start; gap: 10px; padding: 4px 10px 0; }
+.brand-mark { all: unset; display: block; width: 132px; height: 15px; background: url("brand-wordmark-white.svg") left center / contain no-repeat; font-size: 0; }
+.sidebar .brand-text strong { color: #FFFFFF; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.sidebar .brand-text span { color: var(--nv-gray); }
+.sidebar .brand::after { content: ""; display: block; width: 100%; height: 3px; background: var(--glow); margin-top: 6px; }
+.sidebar .nav-heading { color: #9D9C9C; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.sidebar .nav-link { color: #E8E7E7; border-radius: 0; position: relative; }
+.sidebar .nav-link:hover { background: #1A1A1A; color: #FFFFFF; }
+.sidebar .nav-link[aria-current="page"] { background: #1C1230; color: #FFFFFF; }
+.sidebar .nav-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--nv-orange); }
+.sidebar .nav-count { color: var(--nv-gray); }
+.sidebar .kbd { background: #1A1A1A; border-color: #333; color: var(--nv-gray); }
+.sidebar .nav-badge { background: var(--nv-orange); color: #000000; font-weight: 700; }
+.sidebar-foot { border-top-color: #262525; }
+.sidebar .account-btn { color: #FFFFFF; }
+.sidebar .account-btn:hover { background: #1A1A1A; }
+.sidebar .avatar { background: var(--nv-violet); color: #FFFFFF; }
+.sidebar .sync { color: var(--nv-gray); }
+.sidebar .sync::before { background: var(--nv-bviolet); }
+.sidebar .icon { stroke-width: 1.6; }
+
+/* Sign-in: black panel with the wordmark */
+.auth { background: var(--nv-black); }
+.auth-card { border-radius: 0; border: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
+.auth-card .brand-mark { background-image: url("brand-wordmark-black.svg"); }
+@media (prefers-color-scheme: dark) { .auth-card .brand-mark { background-image: url("brand-wordmark-white.svg"); } }
+.auth-card::before { content: ""; display: block; height: 4px; margin: -28px -28px 6px; background: var(--glow); }
+
+/* ---------- Page head: kicker rule in Glow ---------- */
+.page-head { position: relative; padding-top: 14px; }
+.page-head::before { content: ""; position: absolute; top: 0; left: 0; width: 48px; height: 3px; background: var(--glow); }
+
+/* ---------- Controls: clipped corner from the logo letterforms ---------- */
+.btn { border-radius: 2px; }
+.btn-primary { background: var(--nv-violet); border-color: var(--nv-violet); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); border-radius: 0; }
+.btn-primary:hover { background: var(--nv-bviolet); border-color: var(--nv-bviolet); }
+@media (prefers-color-scheme: dark) { .btn-primary { background: var(--nv-bviolet); border-color: var(--nv-bviolet); } .btn-primary:hover { background: #8A66D6; } }
+.chip { border-radius: 2px; }
+.chip[aria-pressed="true"] { background: var(--nv-violet); border-color: var(--nv-violet); color: #FFFFFF; }
+@media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { background: var(--nv-bviolet); border-color: var(--nv-bviolet); } }
+.input, .select, .textarea, .search { border-radius: 2px; }
+.tag, .badge { border-radius: 2px; }
+
+/* Cards and KPIs: square corners, clipped bottom-right, a violet corner mark */
+.card, .kpi { border-radius: 0; }
+.kpi { position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+.kpi::after { content: ""; position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: linear-gradient(135deg, transparent 50%, var(--nv-bviolet) 50%); }
+.kpi-value.warn { color: var(--nv-crimson); }
+@media (prefers-color-scheme: dark) { .kpi-value.warn { color: var(--nv-amber); } }
+
+/* Charts and bars lead with Violet, then Orange */
+.bar-fill { background: var(--nv-bviolet); }
+.bar-track { border-radius: 0; }
+
+/* ---------- Discovery: brand colors for step types ---------- */
+.disc { --say: #F4F1FA; --say-line: #D9CEF0; --demo: #F1EFF5; --demo-line: #2C0D59; --end: #FEF8DD; --end-line: #FCE586; }
+@media (prefers-color-scheme: dark) { .disc { --say: #17112A; --say-line: #3A2B63; --demo: #1A1426; --demo-line: #7146C6; --end: #221A06; --end-line: #6B5A1E; } }
+.disc-code { border-radius: 0 !important; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%); }
+.disc-k-action .disc-code, .disc-to.disc-k-action { background: var(--nv-violet) !important; color: #FFFFFF !important; }
+.disc-k-end .disc-code, .disc-to.disc-k-end { background: var(--nv-amber) !important; color: #000000 !important; }
+.disc-k-gate .disc-code, .disc-to.disc-k-gate { background: var(--nv-orange) !important; color: #000000 !important; }
+.disc-banner { background: var(--nv-black) !important; color: #FFFFFF !important; border: 0 !important; border-left: 4px solid var(--nv-orange) !important; border-radius: 0 !important; }
+.disc-c-open { border-top-color: var(--nv-bviolet) !important; } .disc-c-qualified { border-top-color: var(--nv-violet) !important; }
+.disc-c-nurture { border-top-color: var(--nv-amber) !important; } .disc-c-notyet { border-top-color: var(--nv-crimson) !important; }
+.disc-opt { border-radius: 0 !important; }
+.disc-opt:hover { border-color: var(--nv-bviolet) !important; }
+
+/* PDF: brand colors */
+.dp-head { border-bottom: 0 !important; position: relative; }
+.dp-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--glow); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.dp-s-open { color: #7146C6; } .dp-s-qualified { color: #2C0D59; } .dp-s-nurture { color: #8A5A00; } .dp-s-notyet { color: #A01036; }
+
+/* ---------- Mobile: black bar with the wordmark, Orange marker on the current tab ---------- */
+.m-brand { display: none; }
+@media (max-width: 860px) {
+  .m-brand { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 15; height: 52px; padding: 0 16px; background: var(--nv-black); color: var(--nv-gray); font-size: 12px; }
+  .m-brand::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--glow); }
+  .m-brand i { display: block; width: 104px; height: 12px; background: url("brand-wordmark-white.svg") left center / contain no-repeat; }
+  .tabbar { background: var(--nv-black); border-top: 0; }
+  .tab-link { color: #B9B8B8; position: relative; }
+  .tab-link[aria-current="page"] { color: #FFFFFF; }
+  .tab-link[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; background: var(--nv-orange); }
+}
+.m-brand-wrap { min-width: 0; }
+
+@media print {
+  .m-brand { display: none !important; }
+  :focus, :focus-visible { outline: none !important; }
+  :root { --ink: #0E031E; --ink-2: #2C0D59; --muted: #615079; }
+}

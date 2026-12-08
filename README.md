@@ -20,6 +20,8 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `changes.js` | The **What changed** panel (Overview and meeting summary) |
 | `summary.js` | **Meeting summary**: one printable page |
 | `objections.js` | **Objections**: list, outcomes, objection themes and best responses |
+| `brand.css` | **Novara branding**: colors, type and frame from the 2026 brand rules, loaded after `app.css`. Delete its line in `index.html` to go back to the plain look |
+| `brand-wordmark-white.svg`, `brand-wordmark-black.svg` | The Novara wordmark |
 | `discprint.js` | **Discovery PDF**: one-page call summaries for printing or saving as PDF |
 | `discovery.js` | **Discovery**: guided discovery paths (Risk Intelligence first): path list and search, runs, map, accounts board and the admin path editor |
 | `objkit.js` | **Best-responses kit**: print or save as PDF |
