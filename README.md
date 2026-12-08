@@ -20,6 +20,7 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `changes.js` | The **What changed** panel (Overview and meeting summary) |
 | `summary.js` | **Meeting summary**: one printable page |
 | `objections.js` | **Objections**: list, outcomes, objection themes and best responses |
+| `discovery.js` | **RI discovery**: the Risk Intelligence discovery tree as guided runs, a map and an accounts board |
 | `objkit.js` | **Best-responses kit**: print or save as PDF |
 | `libprint.js` | **Library PDF**: the current filtered list, ready to print or save as PDF |
 | `library.js` | **Library**: search, filters, question detail |
@@ -115,6 +116,22 @@ The app uses two thresholds:
 - **Recommendations:** after each deck, the app suggests a better threshold once there are enough examples. It needs 10 related and 10 unrelated for themes, and 5 "same question" and 10 others for duplicates. Recommendations lean strict, because a missed match is cheaper than a wrong one.
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
+
+## Risk Intelligence discovery
+
+**RI discovery** (sidebar) runs the Risk Intelligence discovery tree with existing Flex EHS clients.
+- **Accounts:** every account by where it stands: In discovery, Qualified · demo, Nurture A, Not yet, Not started. Click an account in Not started to begin.
+- **A run** shows one step at a time and follows the tree's codes:
+  - the Q gate is a checklist, with "Back to …" for anything unconfirmed
+  - the demo can't be marked booked until **SE added to the opp** is ticked
+  - G2 loops instead of disqualifying
+  - endings save the outcome and set a revisit date
+  - notes are saved per step and flag "predict"
+  - "From your library" shows close questions and objections
+- **Map:** the tree with how many runs reached each step and where they went.
+- **To do** reminds you of demos blocked by a missing SE, and of endings due for a revisit.
+- **Objections** gain two types: RI: Tech stack and RI: Culture.
+- **Settings (admins only):** revisit days per ending (Nurture A starts at 90), and each step's wording and answers. Admins are the emails in `ADMINS` in `config.js`. The app hides Settings from everyone else, but your Firestore rules still let any team member write data, so this guards the screens, not the database.
 
 ## Objections
 

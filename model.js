@@ -243,6 +243,8 @@ export const INBOX_TYPES = {
   outcome: { label: 'Confirm outcome', plural: 'Outcomes' },
   ogroup: { label: 'Same objection?', plural: 'Same objection' },
   nobest: { label: 'Choose a best response', plural: 'Best responses' },
+  riblock: { label: 'Demo blocked', plural: 'RI demos blocked' },
+  rirevisit: { label: 'Revisit discovery', plural: 'RI revisits' },
 };
 
 let inboxMemo = { key: null, value: null };
@@ -318,6 +320,11 @@ export function computeInbox() {
     push({ type: 'outcome', key: `outcome:${o.id}`, prio: 6.5, item: o, suggested: sug?.outcome || null, cue: sug?.cue || '' });
   }
   for (const g of objectionGroups()) push({ type: 'ogroup', key: `ogroup:${g.key}`, prio: 6, group: g, ids: g.ids });
+  // Risk Intelligence discovery: a demo with no SE on the opp, and endings due for a revisit
+  for (const r of state.config.discovery?.runs || []) {
+    if (r.at === 'DEMO' && !r.demo?.[0]) push({ type: 'riblock', key: `riblock:${r.id}`, prio: 1.5, run: r });
+    if (r.revisitOn && r.revisitOn <= today && r.outcome && r.outcome !== 'DEMO') push({ type: 'rirevisit', key: `rirevisit:${r.id}:${r.revisitOn}`, prio: 2.5, run: r });
+  }
   for (const t of objectionThemes()) {
     if (t.best || t.items.length < 2) continue;
     push({ type: 'nobest', key: `nobest:${t.id}`, prio: 6.8, theme: t });

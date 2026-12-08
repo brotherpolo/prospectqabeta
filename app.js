@@ -28,8 +28,9 @@ const VIEWS = {
   print: () => import('./libprint.js'),
   objections: () => import('./objections.js'),
   'objection-kit': () => import('./objkit.js'),
+  discovery: () => import('./discovery.js'),
 };
-const TITLES = { overview: 'Overview', inbox: 'To do', library: 'Library', review: 'Review', themes: 'Themes', reps: 'Reps', insights: 'Insights', calls: 'Calls', complete: 'Complete records', rules: 'Matching rules', calibrate: 'Calibrate matching', summary: 'Meeting summary', print: 'Library PDF', objections: 'Objections', 'objection-kit': 'Best-responses kit' };
+const TITLES = { overview: 'Overview', inbox: 'To do', library: 'Library', review: 'Review', themes: 'Themes', reps: 'Reps', insights: 'Insights', calls: 'Calls', complete: 'Complete records', rules: 'Matching rules', calibrate: 'Calibrate matching', summary: 'Meeting summary', print: 'Library PDF', objections: 'Objections', 'objection-kit': 'Best-responses kit', discovery: 'Risk Intelligence discovery' };
 
 const $ = (s) => document.querySelector(s);
 const viewEl = $('#view');
@@ -285,7 +286,7 @@ function openPalette() {
     { label: 'Log a call', icon: 'plus', run: actions.log },
     { label: 'New single question', icon: 'plus', run: actions.new },
     { label: 'Import questions', icon: 'upload', run: actions.import },
-    ...Object.entries(TITLES).map(([k, t]) => ({ label: `Go to ${t}`, icon: { overview: 'chart', inbox: 'check', library: 'library', review: 'review', themes: 'tag', reps: 'user', insights: 'chart', calls: 'calendar', complete: 'flag', rules: 'sliders', calibrate: 'sliders', summary: 'chart', print: 'file', objections: 'flag', 'objection-kit': 'file' }[k], run: () => { location.hash = `#/${k}`; } })),
+    ...Object.entries(TITLES).map(([k, t]) => ({ label: `Go to ${t}`, icon: { overview: 'chart', inbox: 'check', library: 'library', review: 'review', themes: 'tag', reps: 'user', insights: 'chart', calls: 'calendar', complete: 'flag', rules: 'sliders', calibrate: 'sliders', summary: 'chart', print: 'file', objections: 'flag', 'objection-kit': 'file', discovery: 'compare' }[k], run: () => { location.hash = `#/${k}`; } })),
     { label: 'Manage categories', icon: 'tag', run: actions.categories },
     { label: 'Keyboard shortcuts', icon: 'more', run: openShortcuts },
   ];

@@ -996,9 +996,10 @@ export function undoResetMatching(snapshot) {
 }
 
 // ---------- Objections ----------
-export const DEFAULT_OBJECTION_TYPES = ['Price', 'Timing', 'Competitor', 'Missing feature', 'Change & adoption', 'Security & IT', 'Contract'];
+export const DEFAULT_OBJECTION_TYPES = ['Price', 'Timing', 'Competitor', 'Missing feature', 'Change & adoption', 'Security & IT', 'Contract', 'RI: Tech stack', 'RI: Culture'];
 export const objectionTypes = () => {
-  const set = new Set(state.config.objectionTypes || DEFAULT_OBJECTION_TYPES);
+  // Risk Intelligence discovery's two detractor groups are always offered.
+  const set = new Set([...(state.config.objectionTypes || DEFAULT_OBJECTION_TYPES), 'RI: Tech stack', 'RI: Culture']);
   state.objections.forEach((o) => o.topic && set.add(o.topic));
   return [...set];
 };

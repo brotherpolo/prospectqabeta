@@ -17,3 +17,7 @@ export const DATA_DOC = "data";
 
 export const XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
 export const PLANNER_URL = "https://brotherpolo.github.io/ppscplanner";
+
+// Admins: the only people who can change the Risk Intelligence discovery tree and its revisit periods.
+// Add or remove emails here (exactly as they sign in) and upload this file again.
+export const ADMINS = ['apollack@novara.com'];
