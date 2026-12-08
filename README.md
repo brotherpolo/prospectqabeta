@@ -20,7 +20,8 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `changes.js` | The **What changed** panel (Overview and meeting summary) |
 | `summary.js` | **Meeting summary**: one printable page |
 | `objections.js` | **Objections**: list, outcomes, objection themes and best responses |
-| `discovery.js` | **RI discovery**: the Risk Intelligence discovery tree as guided runs, a map and an accounts board |
+| `discprint.js` | **Discovery PDF**: one-page call summaries for printing or saving as PDF |
+| `discovery.js` | **Discovery**: guided discovery paths (Risk Intelligence first): path list and search, runs, map, accounts board and the admin path editor |
 | `objkit.js` | **Best-responses kit**: print or save as PDF |
 | `libprint.js` | **Library PDF**: the current filtered list, ready to print or save as PDF |
 | `library.js` | **Library**: search, filters, question detail |
@@ -117,21 +118,28 @@ The app uses two thresholds:
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
 
-## Risk Intelligence discovery
+## Discovery
 
-**RI discovery** (sidebar) runs the Risk Intelligence discovery tree with existing Flex EHS clients.
-- **Accounts:** every account by where it stands: In discovery, Qualified · demo, Nurture A, Not yet, Not started. Click an account in Not started to begin.
-- **A run** shows one step at a time and follows the tree's codes:
-  - the Q gate is a checklist, with "Back to …" for anything unconfirmed
-  - the demo can't be marked booked until **SE added to the opp** is ticked
-  - G2 loops instead of disqualifying
-  - endings save the outcome and set a revisit date
-  - notes are saved per step and flag "predict"
-  - "From your library" shows close questions and objections
-- **Map:** the tree with how many runs reached each step and where they went.
-- **To do** reminds you of demos blocked by a missing SE, and of endings due for a revisit.
+**Discovery** (sidebar) holds guided discovery paths, one per product or motion. Risk Intelligence is the first path; admins add more.
+- **Discovery home** lists every path and searches every path's questions, scripts, checklists and endings by keyword. A hit opens that step on the path's map.
+- **Each path** has four tabs:
+  - **Accounts:** every account by where it stands on that path: In discovery, Qualified, Nurture, Not yet, Not started. Click an account in Not started to begin.
+  - **Map:** the path's lanes, with how many runs reached each step and which answer they took.
+  - **Steps:** the whole path on one page, for reading or training.
+  - **Edit path** (admins only): see below.
+- **A run** shows one step at a time. There are five kinds of step:
+  - **Question:** answers, each leading to another step
+  - **Say this:** a script to read
+  - **Gate:** a checklist; anything unticked offers "Back to …" the step that covers it
+  - **Action:** a checklist with required items (for Risk Intelligence: SE added to the opp); it can't be marked done until they're ticked, and To do reminds you meanwhile
+  - **Ending:** Qualified, Nurture or Not yet, with an optional revisit reminder in To do
+- **Notes** are saved per step and checked against the path's language rules (Risk Intelligence: say anticipate, never predict). "From your library" shows close questions and objections.
+- **Edit path (admins):** name, product, audience, description, tags, lanes, rules, language rules and start step; add, change or delete steps, answers, checklist items and endings. **Check before saving** lists broken links, missing labels and duplicate codes, and blocks publishing until they're fixed (drafts can still be saved). Each save bumps the version; runs remember which version they started on.
+- **New path (admins):** start blank or from a copy of another path. New paths are drafts: admins can test-run them, and everyone sees them once published. **Export JSON** downloads a path.
+- Admins are the emails in `ADMINS` in `config.js`. The app hides editing from everyone else, but your Firestore rules still let any team member write data, so this guards the screens, not the database.
+- **PDF summaries:** **PDF summary** on a run, or **PDF of calls** on a path, opens a print-ready page per call: status, contact and dates, where it stands, the route with each answer and that step's notes, and the checklists. Filter by status, keep only the latest call per account, or hide steps without notes, then **Print or save as PDF** (US Letter).
+- Runs and admin edits from the first Risk Intelligence version carry over automatically.
 - **Objections** gain two types: RI: Tech stack and RI: Culture.
-- **Settings (admins only):** revisit days per ending (Nurture A starts at 90), and each step's wording and answers. Admins are the emails in `ADMINS` in `config.js`. The app hides Settings from everyone else, but your Firestore rules still let any team member write data, so this guards the screens, not the database.
 
 ## Objections
 

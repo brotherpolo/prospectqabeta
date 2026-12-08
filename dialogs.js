@@ -265,7 +265,7 @@ export function openMoreDialog(actions) {
     body: `<nav class="nav" aria-label="More">
       <button class="nav-link" type="button" data-act="log">${icon('plus')}Log a call</button>
       <a class="nav-link" href="#/objections" data-close>${icon('flag')}Objections</a>
-      <a class="nav-link" href="#/discovery" data-close>${icon('compare')}RI discovery</a>
+      <a class="nav-link" href="#/discovery" data-close>${icon('compare')}Discovery</a>
       <a class="nav-link" href="#/review" data-close>${icon('review')}Review</a>
       <a class="nav-link" href="#/themes" data-close>${icon('tag')}Themes</a>
       <a class="nav-link" href="#/reps" data-close>${icon('user')}Reps</a>

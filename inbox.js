@@ -169,14 +169,16 @@ function card(c) {
           <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="14">Later</button></div>
       </article>`;
     }
-    case 'riblock':
-      return `<article class="card ib-card ib-warn">${head(c, `<span class="muted">${esc(c.run.owner || '')}</span>`)}
-        <p class="ib-why"><strong>${esc(c.run.account)}</strong> passed Q, but there’s no SE on the opp. No SE, no demo: add the SE, then tick it on the run.</p>
+    case 'discblock': {
+      const open = (c.node.checks || []).filter(([, rq], i) => rq && !(c.run.checks?.[c.run.at] || [])[i]).map(([t]) => t);
+      return `<article class="card ib-card ib-warn">${head(c, `<span class="muted">${esc(c.path.name)}${c.run.owner ? ` · ${esc(c.run.owner)}` : ''}</span>`)}
+        <p class="ib-why"><strong>${esc(c.run.account)}</strong> is at ${esc(c.node.code)} with required items still open: ${esc(open.join('; '))}. Finish them, then tick them on the run.</p>
         <div class="ib-actions"><a class="btn btn-primary" href="#/discovery?run=${encodeURIComponent(c.run.id)}">Open the discovery</a>
           <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="3">Later</button></div></article>`;
-    case 'rirevisit':
-      return `<article class="card ib-card">${head(c, `<span class="muted">ended ${esc(fmtDate(c.run.endedAt || ''))}</span>`)}
-        <p class="ib-why">Time to revisit Risk Intelligence with <strong>${esc(c.run.account)}</strong>. Is near-miss and observation reporting live and engaged now?</p>
+    }
+    case 'discrevisit':
+      return `<article class="card ib-card">${head(c, `<span class="muted">${esc(c.path.name)} · ended ${esc(fmtDate(c.run.endedAt || ''))}</span>`)}
+        <p class="ib-why">Time to revisit ${esc(c.path.name)} with <strong>${esc(c.run.account)}</strong>. It ended as ${esc(c.node.label || c.node.code)}${c.node.hint ? `: ${esc(c.node.hint.slice(0, 160))}` : ''}</p>
         <div class="ib-actions"><a class="btn btn-primary" href="#/discovery?run=${encodeURIComponent(c.run.id)}">Open the discovery</a>
           <button type="button" class="btn" data-do="dismiss" data-k="${k}">Done</button>
           <button type="button" class="link-btn" data-do="snooze" data-k="${k}" data-days="30">In a month</button></div></article>`;
