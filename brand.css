@@ -108,23 +108,69 @@
 /* Sign-in: black panel with the wordmark */
 .auth { background: var(--nv-black); }
 .auth-card { border-radius: 0; border: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
+.auth-card .btn-primary { height: 44px; }
 .auth-card .brand-mark { background-image: url("brand-wordmark-black.svg"); }
-@media (prefers-color-scheme: dark) { .auth-card .brand-mark { background-image: url("brand-wordmark-white.svg"); } }
+@media (prefers-color-scheme: dark) { .auth-card .btn-primary { height: 44px; }
+.auth-card .brand-mark { background-image: url("brand-wordmark-white.svg"); } }
 .auth-card::before { content: ""; display: block; height: 4px; margin: -28px -28px 6px; background: var(--glow); }
 
 /* ---------- Page head: kicker rule in Glow ---------- */
 .page-head { position: relative; padding-top: 14px; }
 .page-head::before { content: ""; position: absolute; top: 0; left: 0; width: 48px; height: 3px; background: var(--glow); }
 
-/* ---------- Controls: clipped corner from the logo letterforms ---------- */
-.btn { border-radius: 2px; }
-.btn-primary { background: var(--nv-violet); border-color: var(--nv-violet); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); border-radius: 0; }
-.btn-primary:hover { background: var(--nv-bviolet); border-color: var(--nv-bviolet); }
-@media (prefers-color-scheme: dark) { .btn-primary { background: var(--nv-bviolet); border-color: var(--nv-bviolet); } .btn-primary:hover { background: #8A66D6; } }
-.chip { border-radius: 2px; }
-.chip[aria-pressed="true"] { background: var(--nv-violet); border-color: var(--nv-violet); color: #FFFFFF; }
-@media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { background: var(--nv-bviolet); border-color: var(--nv-bviolet); } }
-.input, .select, .textarea, .search { border-radius: 2px; }
+/* ---------- Controls: square, Flex-style buttons in Novara colors ---------- */
+.btn { border-radius: 3px; height: 38px; padding: 0 14px; background: #FFFFFF; border: 1px solid #D9D8DE; color: var(--ink); font-weight: 500; box-shadow: 0 1px 1px rgba(14, 3, 30, 0.04); }
+.btn .icon { color: #6E6A78; }
+.btn:hover { background: #F7F5FB; border-color: #BDB4D0; color: var(--ink); }
+.btn:hover .icon { color: var(--nv-bviolet); }
+.btn-sm { height: 32px; padding: 0 10px; }
+.btn-lg { height: 44px; }
+.btn-primary { background: var(--nv-bviolet); border-color: var(--nv-bviolet); color: #FFFFFF; font-weight: 600; box-shadow: none; }
+.btn-primary .icon, .btn-primary:hover .icon { color: #FFFFFF; }
+.btn-primary:hover { background: var(--nv-violet); border-color: var(--nv-violet); color: #FFFFFF; }
+.btn-danger { border-radius: 3px; background: var(--nv-crimson); border-color: var(--nv-crimson); }
+.btn-danger .icon { color: #FFFFFF; }
+.btn-danger-outline { border-color: #E0A9B6; color: var(--nv-crimson); }
+.btn:disabled, .btn:disabled:hover { background: #F3F2F4; border-color: #E3E2E2; color: #8C8696; }
+@media (prefers-color-scheme: dark) {
+  .btn { background: #151414; border-color: #3A3940; color: #FFFFFF; box-shadow: none; }
+  .btn .icon { color: #B9B4C4; }
+  .btn:hover { background: #1C1630; border-color: #5C4A8C; color: #FFFFFF; }
+  .btn:hover .icon { color: #C3B1EC; }
+  .btn-primary { background: var(--nv-bviolet); border-color: var(--nv-bviolet); }
+  .btn-primary:hover { background: #8A66D6; border-color: #8A66D6; }
+  .btn:disabled, .btn:disabled:hover { background: #151414; border-color: #262525; color: #6E6A78; }
+}
+/* Secondary buttons side by side join into one group, like Forms Library | Clone (wide screens; phones hide some buttons) */
+@media (min-width: 861px) {
+.page-actions > .btn:not(.btn-primary):has(+ .btn:not(.btn-primary)) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.page-actions > .btn:not(.btn-primary) + .btn:not(.btn-primary) { margin-left: -9px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.page-actions > .btn:hover { position: relative; z-index: 1; }
+}
+
+/* Tabs: joined, full-height segments; the selected one is tinted with a violet outline */
+.tabs { background: none; padding: 0; gap: 0; border-radius: 3px; }
+.tab { border: 1px solid #D9D8DE; background: #FFFFFF; border-radius: 0; margin-left: -1px; height: 38px; color: var(--ink); font-weight: 500; box-shadow: none; position: relative; }
+.tab:first-child { margin-left: 0; border-radius: 3px 0 0 3px; }
+.tab:last-child { border-radius: 0 3px 3px 0; }
+.tab:only-child { border-radius: 3px; }
+.tab:hover { background: #F7F5FB; z-index: 1; }
+.tab[aria-selected="true"] { background: #F1ECFA; border-color: var(--nv-bviolet); color: var(--nv-violet); font-weight: 600; box-shadow: none; z-index: 2; }
+@media (prefers-color-scheme: dark) {
+  .tab { background: #151414; border-color: #3A3940; color: #FFFFFF; }
+  .tab:hover { background: #1C1630; }
+  .tab[aria-selected="true"] { background: #221836; border-color: #A58BE0; color: #FFFFFF; }
+}
+
+/* Chips, fields and small controls: square with a 3px corner */
+.chip { border-radius: 3px; }
+.chip[aria-pressed="true"] { background: #F1ECFA; border-color: var(--nv-bviolet); color: var(--nv-violet); font-weight: 600; }
+@media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { background: #221836; border-color: #A58BE0; color: #FFFFFF; } }
+.pill { border-radius: 3px; }
+.pill[aria-pressed="true"] { background: #F1ECFA; border-color: var(--nv-bviolet); color: var(--nv-violet); }
+.icon-btn { border-radius: 3px; }
+.input, .select, .textarea, .search { border-radius: 3px; }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--nv-bviolet); outline: 2px solid rgba(113, 70, 198, 0.25); outline-offset: 0; }
 .tag, .badge { border-radius: 2px; }
 
 /* Cards and KPIs: square corners, clipped bottom-right, a violet corner mark */
