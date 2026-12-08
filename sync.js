@@ -50,7 +50,23 @@ export const getMode = () => mode;
 export const getMeta = () => live?.settings || null;
 
 // Firestore rejects `undefined`; JSON round-trip drops it.
-const clean = (v) => JSON.parse(JSON.stringify(v ?? null));
+// Firestore can't store an array directly inside another array (discovery paths use [label, next]
+// pairs), so an inner array is saved as { $a: [...] } and turned back into an array when read.
+const nestArrays = (v, inArray = false) => {
+  if (Array.isArray(v)) { const a = v.map((x) => nestArrays(x, true)); return inArray ? { $a: a } : a; }
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, nestArrays(x)]));
+  return v;
+};
+export const unnest = (v) => {
+  if (Array.isArray(v)) return v.map(unnest);
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v);
+    if (keys.length === 1 && keys[0] === '$a' && Array.isArray(v.$a)) return v.$a.map(unnest);
+    return Object.fromEntries(keys.map((k) => [k, unnest(v[k])]));
+  }
+  return v;
+};
+const clean = (v) => nestArrays(JSON.parse(JSON.stringify(v ?? null)));
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const who = () => currentUser?.email || currentUser?.uid || 'unknown';
 const stop = () => { unsubs.forEach((u) => u()); unsubs = []; };
@@ -95,7 +111,7 @@ function startSingle() {
       await seedDataset();
       return;
     }
-    const d = snap.data() || {};
+    const d = unnest(snap.data() || {});
     hooks.onData({
       items: Array.isArray(d.items) ? d.items : [],
       categories: Array.isArray(d.categories) ? d.categories : [],
@@ -120,7 +136,7 @@ const seen = new Set();
 let assembleTimer = null;
 
 function settingsSnap(snap) {
-  live.settings = snap.exists() ? snap.data() : null;
+  live.settings = snap.exists() ? unnest(snap.data()) : null;
   seen.add('settings');
   scheduleAssemble();
 }
@@ -134,7 +150,7 @@ function startCollections(firstMeta) {
       if (name === 'questions') hooks.onStatus(snap.metadata.fromCache && !navigator.onLine ? 'offline' : snap.metadata.hasPendingWrites ? 'saving' : 'synced');
       snap.docChanges().forEach((ch) => {
         if (ch.type === 'removed') live[name].delete(ch.doc.id);
-        else live[name].set(ch.doc.id, ch.doc.data());
+        else live[name].set(ch.doc.id, unnest(ch.doc.data()));
       });
       seen.add(name);
       scheduleAssemble();
@@ -170,7 +186,7 @@ export async function commit(fn, before, after) {
   if (mode === 'collections') return commitDiff(before, after);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(dataRef);
-    const d = snap.exists() ? snap.data() : {};
+    const d = snap.exists() ? unnest(snap.data()) : {};
     const draft = {
       items: structuredClone(Array.isArray(d.items) ? d.items : []),
       categories: [...(Array.isArray(d.categories) ? d.categories : [])],
@@ -254,7 +270,7 @@ async function commitDiff(before, after) {
 export async function historyFor(qid) {
   if (mode !== 'collections') return null;
   const snap = await getDocs(query(col('history'), where('qid', '==', qid), limit(200)));
-  return snap.docs.map((d) => d.data()).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return snap.docs.map((d) => unnest(d.data())).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
 }
 
 // ---------- Migration ----------
