@@ -11,6 +11,9 @@ import * as library from './library.js';
 import { semanticStatus } from './store.js';
 import { computeInbox, setDiscoveryCards } from './model.js';
 import { discoveryCards } from './discovery.js';
+import { initThemeSwitch } from './theme.js';
+
+initThemeSwitch();
 
 setDiscoveryCards(discoveryCards);
 

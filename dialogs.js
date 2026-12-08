@@ -6,6 +6,7 @@ import { openDialog, toast, toastError } from './ui.js';
 import { esc, icon, debounce, repNames, copyText, todayISO, addDaysISO } from './utils.js';
 import { signOut } from './sync.js';
 import { PLANNER_URL } from './config.js';
+import { themeSwitchHTML } from './theme.js';
 
 // ---------- Add / edit a question ----------
 export function openQuestionDialog(id = null, { onSaved, defaults = {} } = {}) {
@@ -280,7 +281,8 @@ export function openMoreDialog(actions) {
       <a class="nav-link" href="${PLANNER_URL}" target="_blank" rel="noopener noreferrer">${icon('calendar')}<span class="grow">PPSC Planner</span>${icon('external', 'icon-sm')}</a>
       ${actions.canInstall?.() ? `<button class="nav-link" type="button" data-act="install">${icon('download')}Install app</button>` : ''}
       <button class="nav-link" type="button" data-act="account">${icon('user')}Account</button>
-    </nav>`,
+    </nav>
+    <div class="more-theme"><span class="nav-heading">Theme</span>${themeSwitchHTML()}</div>`,
     onMount: (d) => {
       d.addEventListener('click', (e) => {
         const b = e.target.closest('[data-act]');
