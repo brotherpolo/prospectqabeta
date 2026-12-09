@@ -18,6 +18,7 @@ export const DATA_DOC = "data";
 export const XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
 export const PLANNER_URL = "https://brotherpolo.github.io/ppscplanner";
 
-// Admins: the only people who can change the Risk Intelligence discovery tree and its revisit periods.
-// Add or remove emails here (exactly as they sign in) and upload this file again.
-export const ADMINS = ['apollack@novara.com'];
+// Owners: always admins, and can't be removed from inside the app (so nobody gets locked out).
+// Other admins are added and removed in the app: Account › Admins. Keep this list in step with
+// the owner email in your Firestore rules.
+export const OWNERS = ['apollack@novara.com'];

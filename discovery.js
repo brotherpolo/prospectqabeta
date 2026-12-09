@@ -1,11 +1,10 @@
 // Discovery: a framework of guided discovery paths (one per product or motion). Each path is a
 // tree of steps that reps walk live on a call. Risk Intelligence is the first path.
-// Paths, runs and settings live in insightConfig.discovery. Only admins (ADMINS in config.js)
+// Paths, runs and settings live in insightConfig.discovery. Only admins (see isAdmin in store.js)
 // can create, edit or publish paths.
 
-import { state, mutate, userLabel, searchByMeaning, getItem, getObjection } from './store.js';
+import { state, mutate, userLabel, searchByMeaning, getItem, getObjection, isAdmin } from './store.js';
 import { accountOf, isQuestion } from './model.js';
-import { ADMINS } from './config.js';
 import { toast, toastError, openDialog, confirmDialog } from './ui.js';
 import { esc, icon, pluralize, uid, fmtDate, todayISO, addDaysISO, debounce, highlight } from './utils.js';
 
@@ -66,7 +65,7 @@ const BLANK = (name) => ({
 
 // ---------- Data access ----------
 const D = () => state.config.discovery || {};
-export const isAdmin = () => !!state.user?.email && (ADMINS || []).map((e) => e.toLowerCase()).includes(state.user.email.toLowerCase());
+export { isAdmin };
 
 /** All paths. Before any path is saved, Risk Intelligence comes from the code, with any earlier admin edits applied. */
 export function paths() {
@@ -106,7 +105,8 @@ function saveDiscovery(fn) {
     d.insightConfig ||= {};
     const x = d.insightConfig.discovery ||= {};
     if (!Array.isArray(x.runs)) x.runs = [];
-    if (!x.paths || !Object.keys(x.paths).length) x.paths = { ri: legacyRI() };
+    // Only admins write paths; until one saves, everyone reads Risk Intelligence from the code.
+    if ((!x.paths || !Object.keys(x.paths).length) && isAdmin()) x.paths = { ri: legacyRI() };
     x.runs = x.runs.map(normRun);
     fn(x);
   });

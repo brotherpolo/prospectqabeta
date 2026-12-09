@@ -1,6 +1,6 @@
 import * as sync from './sync.js';
 import {
-  state, subscribe, configureStore, receiveCloud, setUser, setSync, openGroups,
+  state, subscribe, configureStore, receiveCloud, setUser, setSync, openGroups, isAdmin, requireAdmin, onAdminDenied, ownerEmails,
 } from './store.js';
 import { toast, toastError, openDialog } from './ui.js';
 import { esc, icon, isTyping } from './utils.js';
@@ -16,6 +16,19 @@ import { initThemeSwitch } from './theme.js';
 initThemeSwitch();
 
 setDiscoveryCards(discoveryCards);
+onAdminDenied((what) => toastError(`Only admins can ${what}. Ask an admin (such as ${ownerEmails()[0]}) to add you under Account › Admins.`));
+
+// Screens only admins can open
+const ADMIN_ROUTES = ['rules', 'calibrate'];
+const adminOnlyView = {
+  mount(el) {
+    el.innerHTML = `<div class="page"><div class="card empty stack-12"><strong>Admins only</strong>
+      <p class="muted">Matching settings and calibration change how the whole team’s library is grouped, so only admins can open them.</p>
+      <p class="muted">Ask an admin (such as ${esc(ownerEmails()[0])}) to add you under Account › Admins.</p>
+      <a class="btn" href="#/overview">Back to Overview</a></div></div>`;
+  },
+  update() {},
+};
 
 // Overview and Library load with the page; the other views load the first time they're opened.
 const VIEWS = {
@@ -58,7 +71,7 @@ async function route() {
   const { name, params } = parseHash();
   const seq = ++routeSeq;
   current = { name, mod: null, pending: true };
-  const mod = await VIEWS[name]();
+  const mod = ADMIN_ROUTES.includes(name) && !isAdmin() ? adminOnlyView : await VIEWS[name]();
   if (seq !== routeSeq) return; // a newer navigation won
   current = { name, mod };
   mod.mount(viewEl, params);
@@ -78,6 +91,7 @@ window.addEventListener('hashchange', () => {
 // ---------- Shell updates ----------
 function paintShell() {
   const u = state.user;
+  document.documentElement.dataset.admin = String(!!u && state.loaded && isAdmin());
   document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = u?.email || 'Signed in'; });
   document.querySelectorAll('[data-user-initial]').forEach((el) => { el.textContent = (u?.email || '?')[0]; });
   document.querySelectorAll('[data-count="library"]').forEach((el) => { el.textContent = state.items.length || ''; });
@@ -112,6 +126,7 @@ subscribe(() => {
   }
   if (uid && state.loaded) {
     if (!current.mod && !current.pending) route();
+    else if (current.mod && ADMIN_ROUTES.includes(current.name) && (current.mod === adminOnlyView) === isAdmin()) route(); // admin rights changed
     else if (current.mod) current.mod.update(); // a screen still loading renders fresh data when it mounts
   }
   paintShell();
@@ -205,8 +220,8 @@ $('#auth-reset').addEventListener('click', async () => {
 
 // ---------- Global actions ----------
 const actions = {
-  import: openImportDialog,
-  categories: openCategoriesDialog,
+  import: () => requireAdmin('import data') && openImportDialog(),
+  categories: () => requireAdmin('change categories') && openCategoriesDialog(),
   account: openAccountDialog,
   palette: openPalette,
   more: () => openMoreDialog(actions),

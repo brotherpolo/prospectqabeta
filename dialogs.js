@@ -1,4 +1,5 @@
 import {
+  isAdmin, adminEmails, ownerEmails, setAdmins,
   state, getItem, getIndex, saveQuestion, renameCategory, addCategory, removeCategory, matchText, companyOf, contactOf,
 } from './store.js';
 import { VERDICTS, verdictLabel, suggestVerdict, detectFollowUp } from './model.js';
@@ -244,9 +245,11 @@ export function openAccountDialog() {
         <div class="add-row"><code class="quote mono" style="flex:1;overflow-wrap:anywhere">${esc(u?.uid)}</code>
         <button class="btn" type="button" data-copy-uid>${icon('copy', 'icon-sm')}Copy</button></div>
         <p class="field-hint">An admin adds this ID to the Firestore rules to give you access.</p>
-      </div>`,
+      </div>
+      <section class="admins" data-admins aria-label="Admins"></section>`,
     foot: `<button type="button" class="btn" data-signout>Sign out</button><div class="right"><button type="button" class="btn btn-primary" data-close>Done</button></div>`,
     onMount: (d) => {
+      paintAdmins(d.querySelector('[data-admins]'));
       d.querySelector('[data-copy-uid]').addEventListener('click', async () => {
         if (await copyText(u.uid)) toast('User ID copied');
       });
@@ -256,6 +259,60 @@ export function openAccountDialog() {
         toast('Signed out');
       });
     },
+  });
+}
+
+// ---------- Admins (inside Account) ----------
+function paintAdmins(el) {
+  const me = (state.user?.email || '').toLowerCase();
+  const owners = ownerEmails();
+  const admin = isAdmin();
+  const extra = adminEmails().filter((e) => !owners.includes(e));
+  const role = owners.includes(me) ? 'Owner' : admin ? 'Admin' : 'Team member';
+  el.innerHTML = `
+    <div class="section-head"><h3 class="card-title">Admins</h3><span class="badge ${admin ? 'badge-accent' : ''}">You: ${role}</span></div>
+    <p class="field-hint">Admins can delete records, import, rename, recolor, merge and delete themes, change categories and matching settings, edit discovery paths, and manage this list. Everyone else adds and edits questions, objections, calls and discoveries.</p>
+    <ul class="admin-list">
+      ${owners.map((e) => `<li><span>${esc(e)}</span><span class="badge">Owner</span></li>`).join('')}
+      ${extra.map((e) => `<li><span>${esc(e)}</span>${admin && e !== me ? `<button type="button" class="link-btn small" data-rm-admin="${esc(e)}">Remove</button>` : e === me ? '<span class="small muted">You</span>' : ''}</li>`).join('')}
+    </ul>
+    ${admin ? `<form class="add-row" data-add-admin novalidate>
+      <label class="visually-hidden" for="admin-email">Email of the person to make an admin</label>
+      <input class="input" type="email" id="admin-email" placeholder="name@novara.com" autocomplete="off">
+      <button type="submit" class="btn">${icon('plus', 'icon-sm')}Add admin</button></form>
+      <p class="field-hint">Use the email they sign in with. They need to be a team member already (their user ID in the Firestore rules).</p>
+      <button type="button" class="link-btn small" data-show-rules>Firestore rules that enforce this</button>` : ''}`;
+  el.querySelector('[data-add-admin]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = el.querySelector('#admin-email').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toastError('Enter an email address.'); return; }
+    if (adminEmails().includes(v)) { toastError(`${v} is already an admin.`); return; }
+    if (await setAdmins([...extra, v])) { toast(`${v} is now an admin`); paintAdmins(el); }
+  });
+  el.querySelectorAll('[data-rm-admin]').forEach((b) => b.addEventListener('click', async () => {
+    const v = b.dataset.rmAdmin;
+    if (await setAdmins(extra.filter((x) => x !== v))) { toast(`${v} is no longer an admin`, { action: { label: 'Undo', run: () => setAdmins([...extra]) } }); paintAdmins(el); }
+  }));
+  el.querySelector('[data-show-rules]')?.addEventListener('click', () => openRulesDialog());
+}
+
+async function openRulesDialog() {
+  const { firestoreRules } = await import('./adminrules.js');
+  const text = firestoreRules();
+  openDialog({
+    title: 'Firestore rules for admins',
+    body: `<ol class="install-steps">
+        <li>Open the <strong>Firebase console</strong> › <strong>Firestore Database</strong> › <strong>Rules</strong>.</li>
+        <li>Copy the user IDs from the <code>isTeam()</code> list there; you'll need them in step 4.</li>
+        <li>Click <strong>Copy rules</strong> below, select everything in the console editor and paste over it.</li>
+        <li>In <code>isTeam()</code>, put back your full list of user IDs from step 2.</li>
+        <li>Click <strong>Publish</strong>. It takes about a minute to apply.</li>
+      </ol>
+      <pre class="rules-code">${esc(text)}</pre>`,
+    foot: '<div class="right"><button type="button" class="btn" data-close>Close</button><button type="button" class="btn btn-primary" data-copy-rules>Copy rules</button></div>',
+    onMount: (d) => d.querySelector('[data-copy-rules]').addEventListener('click', async () => {
+      if (await copyText(text)) toast('Rules copied');
+    }),
   });
 }
 

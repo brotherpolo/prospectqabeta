@@ -3,7 +3,7 @@
 
 import {
   state, getObjection, saveObjection, importObjections, confirmOutcome, setBestResponse, objectionTypes,
-  getObjIndex, addToTheme, removeFromTheme, deleteTheme, renameTheme, deleteQuestions, restoreQuestions,
+  getObjIndex, addToTheme, removeFromTheme, deleteTheme, renameTheme, deleteQuestions, restoreQuestions, isAdmin,
 } from './store.js';
 import { OUTCOMES, outcomeLabel, suggestOutcome, objectionThemes, accountOf, themeById, themeHex, repsOf } from './model.js';
 import { toast, toastError, openDialog, confirmDialog } from './ui.js';
@@ -201,7 +201,7 @@ function renderTheme() {
       <header class="page-head">
         <div style="flex:1;min-width:0">
           <label class="visually-hidden" for="ot-name">Objection theme name</label>
-          <div class="theme-dd" style="flex-wrap:nowrap"><span class="theme-dot" style="--tc:${themeHex(t)}" aria-hidden="true"></span><input class="input theme-name-input" id="ot-name" style="flex:1;min-width:0" value="${esc(t.name)}"></div>
+          <div class="theme-dd" style="flex-wrap:nowrap"><span class="theme-dot" style="--tc:${themeHex(t)}" aria-hidden="true"></span><input class="input theme-name-input" id="ot-name" ${isAdmin() ? '' : 'readonly title="Only admins can rename themes"'} style="flex:1;min-width:0" value="${esc(t.name)}"></div>
           <p class="page-sub">Raised ${pluralize(items.length, 'time')} by ${pluralize(new Set(items.map(accountOf)).size, 'account')}${conf.length ? ` · resolved ${n('resolved')} of ${conf.length} confirmed` : ''}${firstAsked ? ` · first raised ${esc(fmtDate(firstAsked))}` : ''}</p>
         </div>
         <button type="button" class="btn btn-danger-outline" data-act="delete-theme">Delete theme</button>

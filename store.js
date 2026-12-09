@@ -13,6 +13,7 @@
 import { createIndex, dot } from './similarity.js';
 import * as semantic from './semantic.js';
 import { canonicalRep, splitAsker, isThemeLabel, isSameLabel } from './utils.js';
+import { OWNERS } from './config.js';
 
 export const DEFAULT_CONFIG = Object.freeze({
   overlapRatio: 70,
@@ -219,6 +220,35 @@ export function setSync(s) {
 
 export const userLabel = () => state.user?.email || state.user?.uid || 'anonymous';
 
+// ---------- Admins ----------
+// Owners (config.js) plus the emails in settings › admins. Admin-only actions are refused here for
+// everyone else, and (with the Firestore rules in firestore.rules) by the database too.
+const lower = (e) => String(e || '').trim().toLowerCase();
+export const ownerEmails = () => OWNERS.map(lower);
+export const adminEmails = () => [...new Set([...ownerEmails(), ...(Array.isArray(state.config.admins) ? state.config.admins.map(lower) : [])])];
+export const isAdmin = () => !!state.user?.email && adminEmails().includes(lower(state.user.email));
+/** Settings only admins may change. Keep in step with ADMIN_KEYS in firestore.rules. */
+export const ADMIN_CONFIG_KEYS = ['admins', 'customRules', 'synonyms', 'ignoreWords', 'semanticMatching', 'strictThemes', 'semanticModel',
+  'modelThresholds', 'modelComparison', 'shortWordThreshold', 'semanticThreshold', 'sameThreshold', 'matchThreshold', 'sameWordThreshold',
+  'minShared', 'overlapRatio', 'jaccardRatio', 'categoryBonus', 'accounts', 'accountsImport'];
+let deniedHook = (what) => console.warn(`Only admins can ${what}.`);
+export const onAdminDenied = (fn) => { deniedHook = fn; };
+/** True if the signed-in person is an admin; otherwise tells them and returns false. */
+export function requireAdmin(what) {
+  if (isAdmin()) return true;
+  deniedHook(what);
+  return false;
+}
+const denied = () => Promise.resolve(false);
+
+/** Replace the list of extra admins (owners are always admins and aren't stored). */
+export function setAdmins(emails) {
+  if (!requireAdmin('change who the admins are')) return denied();
+  const owners = ownerEmails();
+  const list = [...new Set(emails.map(lower).filter((e) => e && !owners.includes(e)))].sort();
+  return updateConfig({ admins: list });
+}
+
 /**
  * Apply a change. `fn(data)` mutates { items, categories, insightConfig } and must be repeatable:
  * Firestore may re-run it inside a transaction if someone else saved at the same moment.
@@ -301,6 +331,7 @@ export function saveQuestion(fields, id = null) {
 }
 
 export function deleteQuestion(id) {
+  if (!requireAdmin('delete questions')) return denied();
   return mutate((d) => {
     d.items = d.items.filter((x) => x.id !== id);
     d.items.forEach((x) => {
@@ -312,6 +343,7 @@ export function deleteQuestion(id) {
 
 /** Delete several questions at once. Returns copies for undo. */
 export function deleteQuestions(ids) {
+  if (!requireAdmin('delete questions')) return denied();
   const set = new Set(ids);
   const copies = state.all.filter((x) => set.has(x.id)).map((x) => structuredClone(x));
   return mutate((d) => {
@@ -413,6 +445,7 @@ export function logCall(call, questions) {
 
 /** mode "all" removes the call's questions; "keep" keeps them, unlinked and undated. */
 export function deleteCall(callId, mode) {
+  if (!requireAdmin('delete calls')) return denied();
   const call = state.config.calls.find((c) => c.id === callId);
   const items = state.all.filter((i) => i.callId === callId).map((i) => structuredClone(i));
   const p = mutate((d) => {
@@ -485,6 +518,7 @@ export function saveThemes(themes) {
 }
 
 export function renameTheme(id, name) {
+  if (!requireAdmin('rename themes')) return denied();
   return mutate((d) => { const t = cfgOf(d).themes.find((x) => x.id === id); if (t) t.name = name; });
 }
 
@@ -501,6 +535,7 @@ function nextColor(themes) {
 const ASSIGN_ORDER = ['Blue', 'Orange', 'Teal', 'Magenta', 'Lime', 'Purple', 'Amber', 'Sky', 'Rose', 'Green', 'Brown', 'Indigo', 'Coral', 'Olive', 'Plum', 'Slate'];
 
 export function setThemeColor(id, color) {
+  if (!requireAdmin('change theme colors')) return denied();
   return mutate((d) => { const t = cfgOf(d).themes.find((x) => x.id === id); if (t) t.color = color; });
 }
 
@@ -550,6 +585,7 @@ export function setApproved(themeId, itemId) {
 
 /** Move every question from one theme into another, then remove the empty theme. */
 export function mergeThemes(fromId, toId) {
+  if (!requireAdmin('merge themes')) return denied();
   return mutate((d) => {
     const cfg = cfgOf(d);
     const target = d.items.find((x) => x.themeId === toId && x.standard);
@@ -564,6 +600,7 @@ export function mergeThemes(fromId, toId) {
 }
 
 export function deleteTheme(id) {
+  if (!requireAdmin('delete themes')) return denied();
   return mutate((d) => {
     const cfg = cfgOf(d);
     cfg.themes = cfg.themes.filter((t) => t.id !== id);
@@ -717,24 +754,28 @@ export function reopenGroup(key) {
 
 // ---------- Settings ----------
 export function updateConfig(patch) {
+  if (Object.keys(patch).some((k) => ADMIN_CONFIG_KEYS.includes(k)) && !requireAdmin('change matching settings')) return denied();
   return mutate((d) => { d.insightConfig = { ...d.insightConfig, ...structuredClone(patch) }; });
 }
 
 export function renameCategory(from, to) {
+  if (!requireAdmin('rename categories')) return denied();
   return mutate((d) => {
     d.items.forEach((x) => { if (x.topic === from) x.topic = to; });
     d.categories = [...new Set(d.categories.map((c) => (c === from ? to : c)))];
     if (!d.categories.includes(to)) d.categories.push(to);
   });
 }
-export const addCategory = (name) => mutate((d) => { if (!d.categories.includes(name)) d.categories.push(name); });
-export const removeCategory = (name) => mutate((d) => { d.categories = d.categories.filter((c) => c !== name); });
+export const addCategory = (name) => (!requireAdmin('add categories') ? denied() : mutate((d) => { if (!d.categories.includes(name)) d.categories.push(name); }));
+export const removeCategory = (name) => (!requireAdmin('remove categories') ? denied() : mutate((d) => { d.categories = d.categories.filter((c) => c !== name); }));
 
 export function normalizeRepNames() {
+  if (!requireAdmin('fix rep names in bulk')) return denied();
   return mutate((d) => { d.items.forEach((x) => { x.answeredBy = canonicalRep(x.answeredBy); }); });
 }
 
 export function setAccounts(accounts, meta) {
+  if (!requireAdmin('import deal stages')) return denied();
   return mutate((d) => {
     const cfg = cfgOf(d);
     cfg.accounts = { ...(cfg.accounts || {}), ...structuredClone(accounts) };
@@ -744,6 +785,7 @@ export function setAccounts(accounts, meta) {
 
 // ---------- Import, backup, start fresh ----------
 export function importRecords(rows, batch) {
+  if (!requireAdmin('import questions')) return denied();
   const by = userLabel();
   return mutate((d) => {
     if (d.items.some((x) => x.importBatch === batch)) return;
@@ -759,6 +801,7 @@ export function importRecords(rows, batch) {
 }
 
 export function undoImport(batch) {
+  if (!requireAdmin('undo an import')) return denied();
   return mutate((d) => {
     d.items = d.items.filter((x) => x.importBatch !== batch);
     if (d.insightConfig.lastImport?.batch === batch) delete d.insightConfig.lastImport;
@@ -773,6 +816,7 @@ export function backupData() {
 }
 
 export function restoreBackup(b) {
+  if (!requireAdmin('restore a backup')) return denied();
   return mutate((d) => {
     d.items = structuredClone(b.items);
     d.categories = [...(b.categories || [])];
@@ -782,6 +826,7 @@ export function restoreBackup(b) {
 
 /** keep: { categories, rules, approved } */
 export function startFresh(keep) {
+  if (!requireAdmin('clear the library')) return denied();
   return mutate((d) => {
     const cfg = cfgOf(d);
     const keptItems = keep.approved ? d.items.filter((x) => x.standard && x.themeId) : [];
@@ -855,6 +900,7 @@ function fit(pos, neg) {
  * everyone sees the latest comparison.
  */
 export async function compareModels(onStep) {
+  if (!requireAdmin('compare matching models')) return denied();
   const ids = new Set(state.items.map((i) => i.id));
   const labels = (state.config.matchCheck || []).filter((p) => ids.has(p.a) && ids.has(p.b));
   // Score every question (not just the labeled ones) so each model's score distribution is solid.
@@ -916,6 +962,7 @@ const ENOUGH_TO_FIT = 30; // labeled examples per side before fitted thresholds 
  * are they fitted to the labels instead. Returns how the thresholds were set.
  */
 export function adoptModel(modelId) {
+  if (!requireAdmin('change the matching model')) return denied();
   const cmp = state.config.modelComparison;
   const res = (id) => cmp?.results?.find((r) => r.model === id && r.ok);
   const fromId = semantic.activeModel(state.config);
@@ -962,6 +1009,7 @@ export function matchingStats() {
  * opts: { examples, thresholds, vocabulary }. Returns a snapshot for undo.
  */
 export function resetMatching(opts) {
+  if (!requireAdmin('reset matching')) return denied();
   const keys = ['matchCheck', 'review', 'inbox', 'modelComparison', 'semanticModel', 'modelThresholds', ...THRESHOLD_KEYS, 'ignoreWords', 'synonyms'];
   const snapshot = Object.fromEntries(keys.map((k) => [k, structuredClone(state.config[k] ?? null)]));
   return mutate((d) => {
@@ -989,6 +1037,7 @@ export function resetMatching(opts) {
 
 /** Put back what resetMatching removed. */
 export function undoResetMatching(snapshot) {
+  if (!requireAdmin('undo a matching reset')) return denied();
   return mutate((d) => {
     const c = cfgOf(d);
     for (const [k, v] of Object.entries(snapshot)) { if (v == null) delete c[k]; else c[k] = structuredClone(v); }
@@ -1047,6 +1096,7 @@ export function saveObjection(fields, id = null) {
 
 /** Add many objections at once (import). Returns how many were added. */
 export function importObjections(rows, batch) {
+  if (!requireAdmin('import objections')) return denied();
   const by = userLabel();
   let added = 0;
   return mutate((d) => {

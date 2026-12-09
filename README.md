@@ -23,6 +23,7 @@ A build-free web app. Every file sits in one folder next to `index.html`, so it 
 | `brand.css` | **Novara branding**: colors, type and frame from the 2026 brand rules, loaded after `app.css`. Delete its line in `index.html` to go back to the plain look |
 | `brand-wordmark-white.svg`, `brand-wordmark-black.svg` | The Novara wordmark |
 | `theme.js` | **Theme switch**: Auto (follows the device), Light or Dark, at the bottom of the sidebar and in More on phones; remembered per browser |
+| `adminrules.js`, `firestore.rules` | **Admins**: the Firestore rules that make the database enforce admin-only changes |
 | `discprint.js` | **Discovery PDF**: one-page call summaries for printing or saving as PDF |
 | `discovery.js` | **Discovery**: guided discovery paths (Risk Intelligence first): path list and search, runs, map, accounts board and the admin path editor |
 | `objkit.js` | **Best-responses kit**: print or save as PDF |
@@ -121,6 +122,14 @@ The app uses two thresholds:
 - **Reviewing your labels:** every example appears in Matching rules › Matching check, scored live. You can change or remove each one.
 - **Fitting to themes:** a new question is compared against the whole theme, using a blend of its closest member and the theme's average. On your data that found 30 of 30 held-out theme members, against 26 of 30 for closest-question alone. Theme suggestions use a bar 6 points above the same-topic threshold.
 
+## Admins
+
+- **Owners** are listed in `OWNERS` in `config.js` (today: apollack@novara.com). They are always admins and can't be removed in the app, so nobody gets locked out.
+- **Other admins** are added and removed in the app: **Account › Admins** (click your name at the bottom of the sidebar, or More › Account on a phone). Only admins see the Add and Remove controls. The list is saved in the shared settings.
+- **Only admins can:** delete questions, objections and calls; import; start fresh or restore a backup; rename, recolor, merge or delete themes; add, rename or remove categories; open Matching rules and Calibrate matching (and change any matching setting or model); fix rep names in bulk; edit and publish discovery paths; and manage the admin list.
+- **Everyone on the team can:** log calls, add and edit questions and objections, move questions in and out of themes and create themes, review and label matches, run discoveries, and use To do.
+- **Enforced twice:** the app hides and refuses admin-only actions, and `firestore.rules` makes the database refuse them too. To install the rules: Account › Admins › *Firestore rules that enforce this*, or open `firestore.rules`; paste into Firebase console › Firestore Database › Rules, put your full `isTeam()` list of user IDs back, and Publish. Keep the owner email in the rules the same as `OWNERS`.
+
 ## Discovery
 
 **Discovery** (sidebar) holds guided discovery paths, one per product or motion. Risk Intelligence is the first path; admins add more.
@@ -140,7 +149,7 @@ The app uses two thresholds:
 - **Edit path (admins):** name, product, audience, description, tags, lanes, rules, language rules and start step; add, change or delete steps, answers, checklist items and endings. **Check before saving** lists broken links, missing labels and duplicate codes, and blocks publishing until they're fixed (drafts can still be saved). Each save bumps the version; runs remember which version they started on.
 - **Answer colors (admins):** in Edit path, each answer has a Color: Gray (default), Green, Yellow or Red. Reps see the answer buttons in that color on a run, and the Steps and Map tabs show it too.
 - **New path (admins):** start blank or from a copy of another path. New paths are drafts: admins can test-run them, and everyone sees them once published. **Export JSON** downloads a path.
-- Admins are the emails in `ADMINS` in `config.js`. The app hides editing from everyone else, but your Firestore rules still let any team member write data, so this guards the screens, not the database.
+- Admins: see **Admins** below.
 - **PDF summaries:** **PDF summary** on a run, or **PDF of calls** on a path, opens a print-ready page per call: status, contact and dates, where it stands, the route with each answer and that step's notes, and the checklists. Filter by status, keep only the latest call per account, or hide steps without notes, then **Print or save as PDF** (US Letter).
 - Runs and admin edits from the first Risk Intelligence version carry over automatically.
 - **Objections** gain two types: RI: Tech stack and RI: Culture.

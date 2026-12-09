@@ -2,7 +2,7 @@
 
 import {
   state, getItem, getIndex, renameTheme, addToTheme, removeFromTheme, setApproved, mergeThemes, deleteTheme,
-  themeSnapshot, restoreThemes, saveThemes, setThemeColor,
+  themeSnapshot, restoreThemes, saveThemes, setThemeColor, isAdmin,
 } from './store.js';
 import { effectiveThemes, accountOf, verdictLabel, isQuestion, shadeAttrs, PALETTE, themeColorName, themeHex } from './model.js';
 import { toast, toastError, confirmDialog, openDialog } from './ui.js';
@@ -100,7 +100,7 @@ function paintEditor() {
     <div class="card stack-12">
       <div class="field">
         <label class="field-label" for="theme-name">Theme name</label>
-        <div class="add-row"><input class="input theme-name-input" id="theme-name" value="${esc(t.name)}" autocomplete="off">
+        <div class="add-row"><input class="input theme-name-input" id="theme-name" value="${esc(t.name)}" ${isAdmin() ? '' : 'readonly title="Only admins can rename themes"'} autocomplete="off">
           <a class="btn" href="#/library?theme=${esc(t.id)}">Open in Library</a></div>
         <span class="field-hint">Press Enter to save. Short names read best on the Overview, e.g. “QR codes” or “LMS pricing”.</span>
       </div>
