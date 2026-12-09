@@ -19,11 +19,11 @@ setDiscoveryCards(discoveryCards);
 onAdminDenied((what) => toastError(`Only admins can ${what}. Ask an admin (such as ${ownerEmails()[0]}) to add you under Account › Admins.`));
 
 // Screens only admins can open
-const ADMIN_ROUTES = ['rules', 'calibrate'];
+const ADMIN_ROUTES = ['inbox', 'review', 'themes', 'reps', 'insights', 'calls', 'complete', 'rules', 'calibrate'];
 const adminOnlyView = {
   mount(el) {
     el.innerHTML = `<div class="page"><div class="card empty stack-12"><strong>Admins only</strong>
-      <p class="muted">Matching settings and calibration change how the whole team’s library is grouped, so only admins can open them.</p>
+      <p class="muted">This screen is for admins: it’s where the team’s library is reviewed, grouped and cleaned up.</p>
       <p class="muted">Ask an admin (such as ${esc(ownerEmails()[0])}) to add you under Account › Admins.</p>
       <a class="btn" href="#/overview">Back to Overview</a></div></div>`;
   },

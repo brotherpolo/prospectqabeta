@@ -1396,3 +1396,25 @@ html[data-admin="false"] .field:has(> .palette) { display: none !important; }
 .admin-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line-soft); overflow-wrap: anywhere; }
 .admin-list li:first-child { border-top: 0; }
 .rules-code { max-height: 42vh; overflow: auto; margin: 0; padding: 12px 14px; background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre; }
+
+/* Admin-only screens: their menu entries are hidden for everyone else (the screens refuse them too) */
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="inbox"],
+html[data-admin="false"] dialog .nav a[href="#/inbox"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="review"],
+html[data-admin="false"] dialog .nav a[href="#/review"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="themes"],
+html[data-admin="false"] dialog .nav a[href="#/themes"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="reps"],
+html[data-admin="false"] dialog .nav a[href="#/reps"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="insights"],
+html[data-admin="false"] dialog .nav a[href="#/insights"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="calls"],
+html[data-admin="false"] dialog .nav a[href="#/calls"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="complete"],
+html[data-admin="false"] dialog .nav a[href="#/complete"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="rules"],
+html[data-admin="false"] dialog .nav a[href="#/rules"],
+html[data-admin="false"] :is(.sidebar, .tabbar) [data-route="calibrate"],
+html[data-admin="false"] dialog .nav a[href="#/calibrate"] { display: none !important; }
+/* Phone tab bar: team members get Discovery where admins get To do */
+html:not([data-admin="false"]) .tabbar .member-only { display: none !important; }

@@ -6,7 +6,6 @@ import { VERDICTS, verdictLabel, suggestVerdict, detectFollowUp } from './model.
 import { openDialog, toast, toastError } from './ui.js';
 import { esc, icon, debounce, repNames, copyText, todayISO, addDaysISO } from './utils.js';
 import { signOut } from './sync.js';
-import { PLANNER_URL } from './config.js';
 import { themeSwitchHTML } from './theme.js';
 
 // ---------- Add / edit a question ----------
@@ -336,7 +335,6 @@ export function openMoreDialog(actions) {
       <button class="nav-link" type="button" data-act="import">${icon('upload')}Import</button>
       <button class="nav-link" type="button" data-act="categories">${icon('tag')}Categories</button>
       <button class="nav-link" type="button" data-act="palette">${icon('search')}Quick find</button>
-      <a class="nav-link" href="${PLANNER_URL}" target="_blank" rel="noopener noreferrer">${icon('calendar')}<span class="grow">PPSC Planner</span>${icon('external', 'icon-sm')}</a>
       ${actions.canInstall?.() ? `<button class="nav-link" type="button" data-act="install">${icon('download')}Install app</button>` : ''}
       <button class="nav-link" type="button" data-act="admins">${icon('users')}Admins</button>
       <button class="nav-link" type="button" data-act="account">${icon('user')}Account</button>
