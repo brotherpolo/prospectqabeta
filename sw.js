@@ -2,7 +2,7 @@
 // newest app files when online (so updates show up on the next open, with no stale copies).
 // Only this site's own files are handled; Firebase, fonts and the AI model use the browser's own caching.
 
-const CACHE = 'qa-hub-v9';
+const CACHE = 'qa-hub-v11';
 const SHELL = [
   './', './index.html', './app.css', './brand.css', './brand-wordmark-white.svg', './brand-wordmark-black.svg', './manifest.webmanifest',
   './app.js', './config.js', './sync.js', './store.js', './model.js', './utils.js', './ui.js',

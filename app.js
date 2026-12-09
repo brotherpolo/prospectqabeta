@@ -223,6 +223,7 @@ const actions = {
   import: () => requireAdmin('import data') && openImportDialog(),
   categories: () => requireAdmin('change categories') && openCategoriesDialog(),
   account: openAccountDialog,
+  admins: () => openAccountDialog({ focus: 'admins' }),
   palette: openPalette,
   more: () => openMoreDialog(actions),
   new: () => openQuestionDialog(null, { onSaved: (id) => { location.hash = `#/library/${id}`; } }),

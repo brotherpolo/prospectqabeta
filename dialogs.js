@@ -231,7 +231,7 @@ export function openCategoriesDialog() {
 }
 
 // ---------- Account ----------
-export function openAccountDialog() {
+export function openAccountDialog(opts = {}) {
   const u = state.user;
   openDialog({
     title: 'Account',
@@ -250,6 +250,7 @@ export function openAccountDialog() {
     foot: `<button type="button" class="btn" data-signout>Sign out</button><div class="right"><button type="button" class="btn btn-primary" data-close>Done</button></div>`,
     onMount: (d) => {
       paintAdmins(d.querySelector('[data-admins]'));
+      if (opts.focus === 'admins') d.querySelector('[data-admins]').scrollIntoView({ block: 'start' });
       d.querySelector('[data-copy-uid]').addEventListener('click', async () => {
         if (await copyText(u.uid)) toast('User ID copied');
       });
@@ -337,6 +338,7 @@ export function openMoreDialog(actions) {
       <button class="nav-link" type="button" data-act="palette">${icon('search')}Quick find</button>
       <a class="nav-link" href="${PLANNER_URL}" target="_blank" rel="noopener noreferrer">${icon('calendar')}<span class="grow">PPSC Planner</span>${icon('external', 'icon-sm')}</a>
       ${actions.canInstall?.() ? `<button class="nav-link" type="button" data-act="install">${icon('download')}Install app</button>` : ''}
+      <button class="nav-link" type="button" data-act="admins">${icon('users')}Admins</button>
       <button class="nav-link" type="button" data-act="account">${icon('user')}Account</button>
     </nav>
     <div class="more-theme"><span class="nav-heading">Theme</span>${themeSwitchHTML()}</div>`,

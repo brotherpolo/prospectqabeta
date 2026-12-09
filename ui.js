@@ -27,11 +27,14 @@ export const toastError = (msg) => toast(msg, { tone: 'error' });
 
 // ---------- Dialogs (one native <dialog>, reused) ----------
 const dlg = () => document.getElementById('dialog');
-let closeHandler = null;
 
 export function openDialog({ title, sub = '', body = '', foot = '', between = '', wide = false, raw = null, label, onMount, onClose }) {
-  const d = dlg();
-  if (d.open) d.close();
+  // Each dialog gets a fresh element: listeners a previous dialog added can't leak into this one,
+  // and a previous dialog's close event (which fires a moment later) can't switch off this one's buttons.
+  const old = dlg();
+  if (old.open) old.close();
+  const d = old.cloneNode(false);
+  old.replaceWith(d);
   d.className = `dialog${wide ? ' wide' : ''}`;
   if (raw != null) {
     d.innerHTML = raw;
@@ -51,15 +54,15 @@ export function openDialog({ title, sub = '', body = '', foot = '', between = ''
         ${foot ? `<div class="dlg-foot">${foot}</div>` : ''}
       </div>`;
   }
-  closeHandler = onClose || null;
+  let h = onClose || null;
   d.onclick = (e) => {
     if (e.target === d || e.target.closest('[data-close]')) d.close();
   };
   d.onclose = () => {
-    const h = closeHandler;
-    closeHandler = null;
+    const fn = h;
+    h = null;
     d.onclick = null;
-    h?.();
+    fn?.();
   };
   d.showModal();
   onMount?.(d);
