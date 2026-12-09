@@ -18,6 +18,9 @@ export const KINDS = {
   end: { label: 'Ending', hint: 'Qualified, nurture or not yet, with an optional revisit' },
 };
 export const CATEGORIES = { qualified: 'Qualified', nurture: 'Nurture', notyet: 'Not yet' };
+/** Answer button colors an admin can pick per answer. Gray is the default and isn't stored. */
+export const TONES = { gray: 'Gray', green: 'Green', yellow: 'Yellow', red: 'Red' };
+const toneOf = (c) => (TONES[c] && c !== 'gray' ? c : 'gray');
 
 // ---------- The first path: Risk Intelligence ----------
 const RI = {
@@ -325,11 +328,11 @@ function mapView(p) {
   all.forEach((r) => { counts[runStatus(r).col]++; });
   const nodeCard = ([id, n]) => {
     const count = reached(id);
-    const splits = (n.opts || []).map(([label, to]) => ({ label: label.split(':')[0].replace(/\s*\(.*$/, ''), to, k: all.filter((r) => (r.path || []).some((x) => x.id === id && x.to === to)).length }));
+    const splits = (n.opts || []).map(([label, to, color]) => ({ label: label.split(':')[0].replace(/\s*\(.*$/, ''), to, tone: toneOf(color), k: all.filter((r) => (r.path || []).some((x) => x.id === id && x.to === to)).length }));
     return `<button type="button" class="card disc-node disc-k-${n.kind} ${sel === id ? 'is-sel' : ''}" data-node="${id}">
       <span class="disc-node-top"><span class="disc-code">${esc(n.code)}</span><span class="mono">${count}</span></span>
       <span class="disc-node-title">${esc(n.title)}</span>
-      ${splits.map((s) => `<span class="disc-split"><span>${esc(s.label)} → <span class="mono">${esc(p.nodes[s.to]?.code || '?')}</span></span><span class="bar-track"><span class="bar-fill" style="width:${count ? Math.round((s.k / count) * 100) : 0}%"></span></span><span class="mono">${s.k}</span></span>`).join('')}
+      ${splits.map((s) => `<span class="disc-split"><span>${esc(s.label)} → <span class="mono">${esc(p.nodes[s.to]?.code || '?')}</span></span><span class="bar-track"><span class="bar-fill disc-bar-${s.tone}" style="width:${count ? Math.round((s.k / count) * 100) : 0}%"></span></span><span class="mono">${s.k}</span></span>`).join('')}
     </button>`;
   };
   const who = sel ? all.filter((r) => r.at === sel || (r.path || []).some((x) => x.id === sel)) : [];
@@ -358,7 +361,7 @@ function stepsView(p) {
       <div class="disc-step-top"><span class="disc-code">${esc(n.code)}</span><span class="small muted">${esc(KINDS[n.kind].label)}${id === p.start ? ' · start' : ''}</span></div>
       <strong>${esc(n.title)}</strong>${n.hint ? `<p class="small">${esc(n.hint)}</p>` : ''}
       ${n.list ? `<ul class="small">${n.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${n.say ? `<blockquote class="disc-say small">${esc(n.say)}</blockquote>` : ''}
-      ${(n.opts || []).map(([l, to]) => `<span class="small">• ${esc(l)} → <strong>${esc(p.nodes[to]?.code || '?')}</strong></span>`).join('')}
+      ${(n.opts || []).map(([l, to, color]) => `<span class="small"><span class="disc-swatch disc-tone-${toneOf(color)}" aria-hidden="true"></span> ${esc(l)}${toneOf(color) !== 'gray' ? ` <span class="muted">(${TONES[color].toLowerCase()})</span>` : ''} → <strong>${esc(p.nodes[to]?.code || '?')}</strong></span>`).join('')}
       ${n.kind === 'gate' ? `${(n.gate || []).map(([t, b]) => `<span class="small">☐ ${esc(t)} <span class="muted">(else back to ${esc(p.nodes[b]?.code || '?')})</span></span>`).join('')}<span class="small">All confirmed → <strong>${esc(p.nodes[n.to]?.code || '?')}</strong></span>` : ''}
       ${n.kind === 'action' ? (n.checks || []).map(([t, rq]) => `<span class="small">☐ ${esc(t)}${rq ? ' <strong class="warn-text">required</strong>' : ''}</span>`).join('') : ''}
       ${n.kind === 'end' ? `<span class="small">${esc(CATEGORIES[n.category] || '')}${n.revisit ? ` · revisit after ${n.revisit} days` : ''}</span>` : ''}
@@ -393,7 +396,7 @@ function runView(p) {
     opts = `<div class="notice">${ended ? `Saved as <strong>${esc(n.label || CATEGORIES[n.category])}</strong>${r.revisitOn ? `. A reminder to revisit appears in To do on ${esc(fmtDate(r.revisitOn))}.` : '. No revisit period is set for this ending (admins set it in Edit path).'}` : `Saving ends this discovery as <strong>${esc(n.label || CATEGORIES[n.category])}</strong>${n.revisit ? `, with a reminder to revisit in ${n.revisit} days` : ''}.`}</div>
       ${ended ? '' : '<button type="button" class="btn btn-primary" data-act="end">Save this ending</button>'}`;
   } else {
-    opts = (n.opts || []).map(([label, to]) => `<button type="button" class="disc-opt" data-go="${esc(to)}" data-a="${esc(label.split(':')[0].replace(/\s*\(.*$/, '').slice(0, 40))}"><span>${esc(label)}</span><span class="disc-to disc-k-${p.nodes[to]?.kind}">→ ${esc(codeOf(to))}</span></button>`).join('');
+    opts = (n.opts || []).map(([label, to, color]) => `<button type="button" class="disc-opt disc-tone-${toneOf(color)}" data-go="${esc(to)}" data-a="${esc(label.split(':')[0].replace(/\s*\(.*$/, '').slice(0, 40))}"><span>${esc(label)}</span><span class="disc-to disc-k-${p.nodes[to]?.kind}">→ ${esc(codeOf(to))}</span></button>`).join('');
   }
   const lang = languageCheck(p, note);
   return `
@@ -505,7 +508,13 @@ function settingsView(p) {
           ${n.kind === 'q' || n.kind === 'say' ? `<div class="field"><label class="field-label" for="se-list">Points to cover, one per line (optional)</label><textarea class="textarea" id="se-list" rows="3" data-sf="list">${esc((n.list || []).join('\n'))}</textarea></div>
             <div class="field"><label class="field-label" for="se-why">Why (optional)</label><input class="input" id="se-why" data-sf="why" value="${esc(n.why || '')}"></div>
             <span class="field-label">${n.kind === 'say' ? 'Next' : 'Answers'}</span>
-            ${(n.opts || []).map(([l, to], i) => `<div class="disc-optedit"><input class="input" data-opt-l="${i}" value="${esc(l)}" aria-label="Answer ${i + 1}"><span aria-hidden="true">→</span><select class="select select-inline" data-opt-to="${i}" aria-label="Answer ${i + 1} leads to">${stepOpts(to)}</select><button type="button" class="icon-btn" data-del-opt="${i}" aria-label="Remove answer ${i + 1}">${icon('x', 'icon-sm')}</button></div>`).join('')}
+            ${(n.opts || []).map(([l, to, color], i) => `<div class="disc-ansedit">
+              <span class="disc-swatch disc-tone-${toneOf(color)}" aria-hidden="true"></span>
+              <input class="input" data-opt-l="${i}" value="${esc(l)}" aria-label="Answer ${i + 1}">
+              <button type="button" class="icon-btn" data-del-opt="${i}" aria-label="Remove answer ${i + 1}">${icon('x', 'icon-sm')}</button>
+              <label class="disc-ans-to"><span class="small muted">Leads to</span><select class="select" data-opt-to="${i}" aria-label="Answer ${i + 1} leads to">${stepOpts(to)}</select></label>
+              <label class="disc-ans-c"><span class="small muted">Color</span><select class="select" data-opt-c="${i}" aria-label="Answer ${i + 1} button color">${Object.entries(TONES).map(([k, lab]) => `<option value="${k}" ${toneOf(color) === k ? 'selected' : ''}>${lab}</option>`).join('')}</select></label>
+            </div>`).join('')}
             <button type="button" class="link-btn small" data-act="add-opt">+ Add ${n.kind === 'say' ? 'a next step' : 'an answer'}</button>` : ''}
           ${n.kind === 'gate' ? `<span class="field-label">Checklist (each item: what to go back to if it isn’t confirmed)</span>
             ${(n.gate || []).map(([t, b], i) => `<div class="disc-optedit"><input class="input" data-gate-t="${i}" value="${esc(t)}" aria-label="Item ${i + 1}"><span class="small muted">else</span><select class="select select-inline" data-gate-b="${i}" aria-label="Item ${i + 1} goes back to">${stepOpts(b)}</select><button type="button" class="icon-btn" data-del-gate="${i}" aria-label="Remove item ${i + 1}">${icon('x', 'icon-sm')}</button></div>`).join('')}
@@ -565,6 +574,10 @@ function readBuilder() {
   });
   root.querySelectorAll('[data-opt-l]').forEach((el) => { n.opts[Number(el.dataset.optL)][0] = el.value; });
   root.querySelectorAll('[data-opt-to]').forEach((el) => { n.opts[Number(el.dataset.optTo)][1] = el.value; });
+  root.querySelectorAll('[data-opt-c]').forEach((el) => {
+    const o = n.opts[Number(el.dataset.optC)];
+    if (el.value === 'gray') o.length = 2; else o[2] = el.value;
+  });
   root.querySelectorAll('[data-gate-t]').forEach((el) => { n.gate[Number(el.dataset.gateT)][0] = el.value; });
   root.querySelectorAll('[data-gate-b]').forEach((el) => { n.gate[Number(el.dataset.gateB)][1] = el.value; });
   root.querySelectorAll('[data-chk-t]').forEach((el) => { n.checks[Number(el.dataset.chkT)][0] = el.value; });
